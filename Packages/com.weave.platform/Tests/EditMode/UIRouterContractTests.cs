@@ -17,7 +17,7 @@ namespace Weave.Tests
         private static readonly UIScreenKey Overview = new UIScreenKey("combat.overview");
 
         [Test]
-        public async Task CancellingOpenReleasesLateBackendLease()
+        public void CancellingOpenReleasesLateBackendLease()
         {
             var backend = new RecordingBackend();
             var pending = backend.DeferOpen();
@@ -26,10 +26,10 @@ namespace Weave.Tests
 
             var opening = router.OpenAsync(new UIScreenRequest(Overview, new object()), cancellation.Token);
             cancellation.Cancel();
-            var result = await opening;
+            var result = opening.GetAwaiter().GetResult();
             var lateLease = new RecordingLease(Overview);
             pending.SetResult(Result<IUIScreenLease>.Success(lateLease));
-            await WaitUntilAsync(() => lateLease.DisposeCount > 0);
+            WaitUntilAsync(() => lateLease.DisposeCount > 0).GetAwaiter().GetResult();
 
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error.Code, Is.EqualTo("ui.screen.open_cancelled"));
@@ -38,7 +38,7 @@ namespace Weave.Tests
         }
 
         [Test]
-        public async Task ReplacingBackendClosesActiveScreenBeforeNewBackendUse()
+        public void ReplacingBackendClosesActiveScreenBeforeNewBackendUse()
         {
             var original = new RecordingBackend();
             var replacement = new RecordingBackend();
@@ -46,18 +46,22 @@ namespace Weave.Tests
             var replacementLease = replacement.CompleteOpen();
             using var router = CreateRouter(original);
 
-            Assert.That((await router.OpenAsync(new UIScreenRequest(Overview, new object()))).IsSuccess, Is.True);
-            Assert.That((await router.ReplaceBackendAsync(replacement)).IsSuccess, Is.True);
+            Assert.That(
+                router.OpenAsync(new UIScreenRequest(Overview, new object())).GetAwaiter().GetResult().IsSuccess,
+                Is.True);
+            Assert.That(router.ReplaceBackendAsync(replacement).GetAwaiter().GetResult().IsSuccess, Is.True);
             Assert.That(originalLease.DisposeCount, Is.EqualTo(1));
             Assert.That(router.ActiveScreen, Is.Null);
 
-            Assert.That((await router.OpenAsync(new UIScreenRequest(Overview, new object()))).IsSuccess, Is.True);
+            Assert.That(
+                router.OpenAsync(new UIScreenRequest(Overview, new object())).GetAwaiter().GetResult().IsSuccess,
+                Is.True);
             Assert.That(router.Backend.Name, Is.EqualTo("test.replacement"));
             Assert.That(replacementLease.DisposeCount, Is.Zero);
         }
 
         [Test]
-        public async Task RepeatedPageVisitsReleaseEveryScreenAndScopeResource()
+        public void RepeatedPageVisitsReleaseEveryScreenAndScopeResource()
         {
             const int NavigationChurn = 256;
             var backend = new RecordingBackend();
@@ -66,7 +70,8 @@ namespace Weave.Tests
             for (var visit = 0; visit < NavigationChurn; visit++)
             {
                 backend.CompleteOpen();
-                var result = await router.OpenAsync(new UIScreenRequest(Overview, new object()));
+                var result = router.OpenAsync(new UIScreenRequest(Overview, new object()))
+                    .GetAwaiter().GetResult();
                 Assert.That(result.IsSuccess, Is.True);
                 router.Close();
             }

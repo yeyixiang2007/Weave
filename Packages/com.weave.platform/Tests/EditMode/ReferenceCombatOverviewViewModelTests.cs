@@ -41,8 +41,12 @@ namespace Weave.Tests
                 .ToArray();
 
             Assert.That(fieldTypes.Any(type => IsUnityType(type)), Is.False);
-            Assert.That(fieldTypes, Does.Not.Contain(typeof(Weave.ReferenceCombat.ReferenceCombatState)));
-            Assert.That(fieldTypes, Does.Not.Contain(typeof(Weave.ReferenceCombat.CombatantState)));
+            Assert.That(
+                fieldTypes.Any(type => type == typeof(Weave.ReferenceCombat.ReferenceCombatState)),
+                Is.False);
+            Assert.That(
+                fieldTypes.Any(type => type == typeof(Weave.ReferenceCombat.CombatantState)),
+                Is.False);
         }
 
         private static bool IsUnityType(Type type)

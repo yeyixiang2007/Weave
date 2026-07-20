@@ -2,11 +2,20 @@
   "name": "Weave.Product.Bootstrap.PlayModeTests",
   "rootNamespace": "Weave.Product.Tests",
   "references": [
+    "Unity.TextMeshPro",
+    "UnityEngine.UI",
+    "RTLTMPro",
     "VContainer",
+    "Weave.Accessibility",
+    "Weave.Kernel",
+    "Weave.Localization",
     "Weave.Product.Composition",
+    "Weave.ReferenceCombat",
+    "Weave.UI",
     "Weave.Unity.Adapter",
     "Weave.Unity.Bootstrap",
-    "Weave.Unity.InputSystem"
+    "Weave.Unity.InputSystem",
+    "Weave.Unity.UI"
   ],
   "includePlatforms": [],
   "optionalUnityReferences": [

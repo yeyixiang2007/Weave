@@ -3,6 +3,7 @@
   "rootNamespace": "Weave.Product.Tests",
   "references": [
     "VContainer",
+    "Weave.Accessibility",
     "Weave.Application",
     "Weave.Contracts",
     "Weave.GameData",
@@ -13,6 +14,7 @@
     "Weave.Replay",
     "Weave.Simulation",
     "Weave.Unity.Adapter",
+    "Weave.Unity.Accessibility",
     "Weave.Unity.Bootstrap",
     "Weave.Unity.Input",
     "Weave.Unity.InputSystem",

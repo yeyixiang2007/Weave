@@ -40,7 +40,7 @@ namespace Weave.Tests
         }
 
         [Test]
-        public async Task UserReducedMotionChoiceSurvivesRemoteDefaultChanges()
+        public void UserReducedMotionChoiceSurvivesRemoteDefaultChanges()
         {
             var store = new MemoryPreferenceStore(new UserAccessibilitySelection(reduceMotion: true));
             var remote = new MutableRemoteDefaults(new AccessibilityDefaults(
@@ -51,7 +51,7 @@ namespace Weave.Tests
                 vibration: VibrationPreference.Full));
             using var coordinator = new AccessibilityPolicyCoordinator(store, remote);
 
-            await coordinator.RestoreAsync();
+            coordinator.RestoreAsync().GetAwaiter().GetResult();
             remote.Replace(new AccessibilityDefaults(
                 reduceMotion: false,
                 subtitlesEnabled: true,
@@ -97,6 +97,81 @@ namespace Weave.Tests
             Assert.That(changes, Is.EqualTo(1));
         }
 
+        [Test]
+        public void DisposingDuringDelayedRestoreCancelsWithoutPublishing()
+        {
+            var store = new DeferredPreferenceStore(deferLoad: true, deferSave: false);
+            var coordinator = new AccessibilityPolicyCoordinator(store, new MutableRemoteDefaults(DefaultAccessibility()));
+            var changes = 0;
+            coordinator.Changed += _ => changes++;
+
+            var restore = coordinator.RestoreAsync();
+            Assert.That(store.LoadStarted.Task.Wait(TimeSpan.FromSeconds(2)), Is.True);
+            coordinator.Dispose();
+
+            AssertCancelled(restore);
+            Assert.That(changes, Is.Zero);
+        }
+
+        [Test]
+        public void DisposingDuringDelayedSaveCancelsWithoutPublishing()
+        {
+            var store = new DeferredPreferenceStore(deferLoad: false, deferSave: true);
+            var coordinator = new AccessibilityPolicyCoordinator(store, new MutableRemoteDefaults(DefaultAccessibility()));
+            coordinator.RestoreAsync().GetAwaiter().GetResult();
+            var changes = 0;
+            coordinator.Changed += _ => changes++;
+
+            var saving = coordinator.SetUserSelectionAsync(new UserAccessibilitySelection(reduceMotion: true));
+            Assert.That(store.SaveStarted.Task.Wait(TimeSpan.FromSeconds(2)), Is.True);
+            coordinator.Dispose();
+
+            AssertCancelled(saving);
+            Assert.That(changes, Is.Zero);
+        }
+
+        [Test]
+        public void SynchronizationContextDispatcherPostsChangedToOwnerContext()
+        {
+            var ownerContext = new QueuedSynchronizationContext();
+            var dispatcher = new SynchronizationContextAccessibilityEventDispatcher(ownerContext);
+            using var coordinator = new AccessibilityPolicyCoordinator(
+                new MemoryPreferenceStore(new UserAccessibilitySelection()),
+                new MutableRemoteDefaults(DefaultAccessibility()),
+                dispatcher);
+            SynchronizationContext? notificationContext = null;
+            coordinator.Changed += _ => notificationContext = SynchronizationContext.Current;
+
+            coordinator.RestoreAsync().GetAwaiter().GetResult();
+            Assert.That(notificationContext, Is.Null);
+            ownerContext.Drain();
+
+            Assert.That(notificationContext, Is.SameAs(ownerContext));
+        }
+
+        [Test]
+        public void DurableSelectionSurvivesCoordinatorRecreation()
+        {
+            var durable = new MemoryDurableStore();
+            var preferenceStore = new DurableAccessibilityPreferenceStore(durable);
+            var remote = new MutableRemoteDefaults(DefaultAccessibility());
+            using (var coordinator = new AccessibilityPolicyCoordinator(preferenceStore, remote))
+            {
+                coordinator.RestoreAsync().GetAwaiter().GetResult();
+                coordinator.SetUserSelectionAsync(new UserAccessibilitySelection(
+                    reduceMotion: true,
+                    subtitlesEnabled: true,
+                    vibration: VibrationPreference.Disabled)).GetAwaiter().GetResult();
+            }
+
+            using var restored = new AccessibilityPolicyCoordinator(preferenceStore, remote);
+            restored.RestoreAsync().GetAwaiter().GetResult();
+
+            Assert.That(restored.Current.ReduceMotion, Is.True);
+            Assert.That(restored.Current.SubtitlesEnabled, Is.True);
+            Assert.That(restored.Current.Vibration, Is.EqualTo(VibrationPreference.Disabled));
+        }
+
         private static DictionaryLocalizationAdapter CreateAdapter(LocaleId locale, string narrative)
         {
             var rtl = locale.Equals(Arabic);
@@ -119,6 +194,13 @@ namespace Weave.Tests
             subtitleSpeakerLabels: false,
             colorVisionMode: ColorVisionMode.Standard,
             vibration: VibrationPreference.Full);
+
+        private static void AssertCancelled(Task operation)
+        {
+            Assert.That(
+                () => operation.GetAwaiter().GetResult(),
+                Throws.InstanceOf<OperationCanceledException>());
+        }
 
         private sealed class MemoryPreferenceStore : IAccessibilityPreferenceStore
         {
@@ -152,6 +234,99 @@ namespace Weave.Tests
             {
                 _current = current;
                 Changed?.Invoke();
+            }
+        }
+
+        private sealed class DeferredPreferenceStore : IAccessibilityPreferenceStore
+        {
+            private readonly bool _deferLoad;
+            private readonly bool _deferSave;
+
+            public DeferredPreferenceStore(bool deferLoad, bool deferSave)
+            {
+                _deferLoad = deferLoad;
+                _deferSave = deferSave;
+            }
+
+            public TaskCompletionSource<bool> LoadStarted { get; } =
+                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            public TaskCompletionSource<bool> SaveStarted { get; } =
+                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public Task<UserAccessibilitySelection> LoadAsync(CancellationToken cancellationToken = default)
+            {
+                LoadStarted.TrySetResult(true);
+                if (!_deferLoad)
+                {
+                    return Task.FromResult(new UserAccessibilitySelection());
+                }
+
+                var completion = new TaskCompletionSource<UserAccessibilitySelection>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
+                return completion.Task;
+            }
+
+            public Task SaveAsync(UserAccessibilitySelection selection, CancellationToken cancellationToken = default)
+            {
+                SaveStarted.TrySetResult(true);
+                if (!_deferSave)
+                {
+                    return Task.CompletedTask;
+                }
+
+                var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
+                return completion.Task;
+            }
+        }
+
+        private sealed class QueuedSynchronizationContext : SynchronizationContext
+        {
+            private readonly Queue<Action> _notifications = new Queue<Action>();
+
+            public override void Post(SendOrPostCallback callback, object? state)
+            {
+                lock (_notifications)
+                {
+                    _notifications.Enqueue(() => callback(state));
+                }
+            }
+
+            public void Drain()
+            {
+                var previous = Current;
+                SetSynchronizationContext(this);
+                try
+                {
+                    while (true)
+                    {
+                        Action notification;
+                        lock (_notifications)
+                        {
+                            if (_notifications.Count == 0) return;
+                            notification = _notifications.Dequeue();
+                        }
+                        notification();
+                    }
+                }
+                finally
+                {
+                    SetSynchronizationContext(previous);
+                }
+            }
+        }
+
+        private sealed class MemoryDurableStore : IDurablePreferenceStore
+        {
+            private IReadOnlyDictionary<string, string> _values =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+
+            public IReadOnlyDictionary<string, string> ReadNamespace(string preferenceNamespace) => _values;
+
+            public void ReplaceNamespace(string preferenceNamespace, IReadOnlyDictionary<string, string> values)
+            {
+                _values = new Dictionary<string, string>(values, StringComparer.Ordinal);
             }
         }
     }
