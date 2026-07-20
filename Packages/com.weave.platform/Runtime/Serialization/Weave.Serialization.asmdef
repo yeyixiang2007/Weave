@@ -1,0 +1,12 @@
+{
+  "name": "Weave.Serialization",
+  "rootNamespace": "Weave.Serialization",
+  "references": [
+    "Weave.Contracts",
+    "Weave.GameData",
+    "Weave.Kernel"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}
