@@ -1,0 +1,13 @@
+{
+  "name": "Weave.Editor.Csv",
+  "rootNamespace": "Weave.Editor.Csv",
+  "references": [
+    "Weave.Editor.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Weave.Editor.Core",
+  "rootNamespace": "Weave.Editor.Core",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}
