@@ -3,6 +3,7 @@
   "rootNamespace": "Weave.Tests",
   "references": [
     "Weave.Contracts",
+    "Weave.Application",
     "Weave.Kernel",
     "Weave.Messaging",
     "Weave.Modules"
