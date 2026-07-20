@@ -99,6 +99,7 @@
 | Manifest 产物长度与 Hash 在运行时加载前校验 | `cabcb66` | Headless 内容管线测试 | 损坏 Definition 在 Registry 构造前拒绝 | advanced_phases | Pass |
 | Graph 文档到最终产物的确定性 | `7e5afdc` | Headless 内容管线测试 | 节点/边重排后的 Definition 与 Manifest 字节一致 | foundation_phases | Pass |
 | Unity GUID 移动稳定性和导出拒绝路径 | `d8456d7`, `7e5afdc` | Unity BatchMode EditMode | `Temp/WeaveEditModeResults-current.xml`，全部测试通过；绑定 JSON 与 Manifest Hash 一致 | foundation_phases | Pass |
+| 专用图元数据与真实物理发布故障恢复 | `1d4e2f7`, `56d07a0` | Headless 内容管线测试 | 重复图元数据拒绝；旧物理发布目录在中断后恢复 | advanced_phases | Pass |
 | 实现命名无计划编号门禁 | `d8456d7` | `./Tools/Verify-ImplementationNaming.ps1` | 命名扫描通过 | coverage_audit | Pass |
 
 `Deferred` 必须包含负责人、原因、触发阈值和目标阶段；不得用 Deferred 隐藏本阶段必须项。
@@ -297,6 +298,7 @@
 - 扩展规则闭环阶段的 GameData Runtime：正式 Schema、ContentManifest、DefinitionLoader 和版本兼容；保持运行时只读且无 Unity Object。
 - Authoring：Git UTF-8 CSV 作为结构化数据唯一权威源；采用成熟 RFC 4180 解析器、InvariantCulture、固定 Schema、子表和稳定 ContentId。
 - 复杂图与 Asset Binding：只为参考 RuleSet 实际使用的一种复杂图交付专用格式；其他图仅记录接入原则和 CDR 触发条件。Unity Asset GUID 只存在于 Binding Catalog，不进入业务协议。
+- 当前专用图源使用 UTF-8 管道分隔记录，记录类型为 `graph`、`node` 或 `edge`；图元通过 ContentId、GraphType、NodeId、TargetNodeId、EdgeKind 和节点值列表达，解析后进入统一 GraphDocument，不把图数据嵌入结构化 CSV 单元格。
 - Editor.Core：Source Provider、Schema/Reference/Resource/Numeric/Probability/Cycle/Compatibility Validator、Compiler、依赖图、Diff、Migration 和 Build Report。
 - 序列化：GameData 使用 AOT MessagePack、稳定且不复用字段号；Manifest 使用确定性 JSON；禁止 Typeless 和运行时猜型。
 - 确定性构建：行顺序不表达语义，输出按稳定键排序；相同输入和工具链版本生成相同 Definition、依赖图和 Hash。

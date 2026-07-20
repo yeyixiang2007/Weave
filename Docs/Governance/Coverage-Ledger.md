@@ -29,6 +29,8 @@ Persistence, resources, networking, and a general-purpose Simulation framework r
 | `cabcb66` | Manifest Definition artifact length and hash verification before registry creation | `ContentPipelineTests.ManifestHashAndLengthAreVerifiedBeforeRuntimeRegistryCreation` |
 | `78e95b0` | Dedicated graph source file parser with strict UTF-8 and structured records | `ContentPipelineTests.FileAuthoringSourcesCompileIntoDefinitionsAndManifest` |
 | `7e5afdc` | File authoring fixtures, graph artifact determinism, and Unity binding artifact/hash stability after asset moves | `ContentPipelineTests`; `UnityAssetBindingTests` |
+| `1d4e2f7` | Graph source metadata uniqueness and UTF-8 BOM handling | `ContentPipelineTests.GraphSourceAcceptsUtfEightBomAndRejectsRepeatedMetadata` |
+| `56d07a0` | Physical filesystem interruption restores the previous release | `ContentPipelineTests.PhysicalPublishFailureRestoresPreviousRelease` |
 
 ## Fixed Demonstration
 
@@ -121,6 +123,6 @@ The base determinism contract is scoped to the declared Headless and Unity compa
 
 ## Content Closure Verification
 
-The content closure was independently rechecked after implementation by `coverage_audit` and `advanced_phases`. The verifier actions were source-file parsing, CSV row and column reordering, graph node and edge reordering, malformed references and cycles, wire-key reuse, invalid UTF-8, corrupted and trailing MessagePack, artifact path traversal, duplicate bindings, physical publishing, interruption recovery, and GUID-preserving Unity asset moves.
+The content closure was independently rechecked after implementation by `coverage_audit` and `advanced_phases`. The verifier actions were source-file parsing, CSV row and column reordering, graph node and edge reordering, repeated graph metadata, UTF-8 BOM handling, malformed references and cycles, wire-key reuse, invalid UTF-8, corrupted and trailing MessagePack, artifact path traversal, duplicate bindings, physical publishing, physical interruption recovery, and GUID-preserving Unity asset moves.
 
 The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore` and `./Tools/Verify-ImplementationNaming.ps1`. Unity EditMode evidence is stored in `Temp/WeaveEditModeResults-current.xml`; golden content evidence is stored under `Packages/com.weave.platform/Tests/Fixtures/GameData/`. Both verifiers reported Pass against the current committed content closure.
