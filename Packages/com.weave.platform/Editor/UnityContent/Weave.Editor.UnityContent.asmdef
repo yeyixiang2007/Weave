@@ -1,0 +1,14 @@
+{
+  "name": "Weave.Editor.UnityContent",
+  "rootNamespace": "Weave.Editor.UnityContent",
+  "references": [
+    "Weave.Contracts",
+    "Weave.Editor.Build"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}
