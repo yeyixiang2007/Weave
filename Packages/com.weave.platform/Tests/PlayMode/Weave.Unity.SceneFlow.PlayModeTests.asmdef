@@ -5,6 +5,7 @@
     "Weave.Contracts",
     "Weave.Kernel",
     "Weave.Messaging",
+    "Weave.Unity.Adapter",
     "Weave.Unity.SceneFlow"
   ],
   "includePlatforms": [],

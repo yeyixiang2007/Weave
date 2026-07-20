@@ -3,7 +3,8 @@
   "rootNamespace": "Weave.Unity.SceneFlow",
   "references": [
     "Weave.Kernel",
-    "Weave.Messaging"
+    "Weave.Messaging",
+    "Weave.Unity.Adapter"
   ],
   "autoReferenced": true,
   "overrideReferences": false,

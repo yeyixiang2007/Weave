@@ -9,12 +9,27 @@ using NUnit.Framework;
 using UnityEngine.TestTools;
 using Weave.Kernel;
 using Weave.Messaging;
+using Weave.Unity.Adapter;
 using Weave.Unity.SceneFlow;
 
 namespace Weave.Tests.SceneFlow
 {
     public sealed class SceneFlowLifecycleTests
     {
+        [Test]
+        public void BackgroundSceneLoadIsRejectedBeforeUnityAccess()
+        {
+            using var dispatcher = new MainThreadDispatcher();
+            var backend = new UnityAdditiveSceneBackend(dispatcher);
+            var attempt = Task.Run(async () => await backend.LoadAdditiveAsync(
+                new SceneRoute("background-scene"),
+                CancellationToken.None));
+
+            Assert.That(
+                () => attempt.GetAwaiter().GetResult(),
+                Throws.TypeOf<InvalidOperationException>());
+        }
+
         [UnityTest]
         public IEnumerator LoadingCancellationReleasesLateSceneWithoutActivation()
         {

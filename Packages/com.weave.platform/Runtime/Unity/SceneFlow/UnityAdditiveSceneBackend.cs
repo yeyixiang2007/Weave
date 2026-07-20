@@ -7,15 +7,25 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Weave.Kernel;
+using Weave.Unity.Adapter;
 
 namespace Weave.Unity.SceneFlow
 {
     public sealed class UnityAdditiveSceneBackend : ISceneLoadBackend
     {
+        private readonly IMainThreadDispatcher _mainThreadDispatcher;
+
+        public UnityAdditiveSceneBackend(IMainThreadDispatcher mainThreadDispatcher)
+        {
+            _mainThreadDispatcher = mainThreadDispatcher
+                ?? throw new ArgumentNullException(nameof(mainThreadDispatcher));
+        }
+
         public async Task<Result<ISceneLease>> LoadAdditiveAsync(
             SceneRoute route,
             CancellationToken cancellationToken)
         {
+            _mainThreadDispatcher.VerifyAccess();
             cancellationToken.ThrowIfCancellationRequested();
             var knownHandles = CaptureLoadedSceneHandles();
             AsyncOperation? operation;
@@ -34,13 +44,14 @@ namespace Weave.Unity.SceneFlow
             }
 
             await AwaitCompletionAsync(operation);
+            _mainThreadDispatcher.VerifyAccess();
             var scene = FindLoadedScene(route, knownHandles);
             if (!scene.IsValid() || !scene.isLoaded)
             {
                 return Result<ISceneLease>.Failure(SceneFlowErrors.Failed(route, "The additive scene was not available after loading."));
             }
 
-            return Result<ISceneLease>.Success(new UnitySceneLease(route, scene));
+            return Result<ISceneLease>.Success(new UnitySceneLease(route, scene, _mainThreadDispatcher));
         }
 
         private static HashSet<int> CaptureLoadedSceneHandles()
@@ -85,17 +96,23 @@ namespace Weave.Unity.SceneFlow
         private sealed class UnitySceneLease : ISceneLease
         {
             private Scene _scene;
+            private readonly IMainThreadDispatcher _mainThreadDispatcher;
 
-            public UnitySceneLease(SceneRoute route, Scene scene)
+            public UnitySceneLease(
+                SceneRoute route,
+                Scene scene,
+                IMainThreadDispatcher mainThreadDispatcher)
             {
                 Route = route;
                 _scene = scene;
+                _mainThreadDispatcher = mainThreadDispatcher;
             }
 
             public SceneRoute Route { get; }
 
             public Result Activate(SceneScope scope)
             {
+                _mainThreadDispatcher.VerifyAccess();
                 if (scope == null)
                 {
                     throw new ArgumentNullException(nameof(scope));
@@ -127,6 +144,7 @@ namespace Weave.Unity.SceneFlow
 
             public void Dispose()
             {
+                _mainThreadDispatcher.VerifyAccess();
                 if (!_scene.IsValid())
                 {
                     return;
