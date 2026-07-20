@@ -3,6 +3,10 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Weave.Contracts;
 using Weave.Kernel;
 
@@ -125,6 +129,71 @@ namespace Weave.GameData
 
             var registry = new ContentRegistry(bundle.GameDataVersion, bundle.Definitions);
             return Result<LoadedContent>.Success(new LoadedContent(manifest, schema, registry));
+        }
+
+        public static Result<LoadedContent> Create(
+            ContentManifest manifest,
+            Schema schema,
+            ReadOnlyMemory<byte> definitionsPayload,
+            IDefinitionLoader loader,
+            CompatibilityVersion clientVersion,
+            CompatibilityVersion ruleSetVersion,
+            GameDataSchemaVersion supportedSchemaVersion)
+        {
+            if (manifest == null)
+            {
+                throw new ArgumentNullException(nameof(manifest));
+            }
+
+            if (schema == null)
+            {
+                throw new ArgumentNullException(nameof(schema));
+            }
+
+            if (loader == null)
+            {
+                throw new ArgumentNullException(nameof(loader));
+            }
+
+            var definitionEntries = manifest.Entries
+                .Where(entry => entry.Kind == ContentArtifactKind.Definitions)
+                .ToArray();
+            if (definitionEntries.Length != 1)
+            {
+                return Result<LoadedContent>.Failure(GameDataErrors.BinaryInvalid(
+                    "The content manifest must contain exactly one definitions artifact."));
+            }
+
+            var entry = definitionEntries[0];
+            if (definitionsPayload.Length != entry.ByteLength)
+            {
+                return Result<LoadedContent>.Failure(GameDataErrors.BinaryInvalid(
+                    "The definitions artifact length does not match its manifest entry."));
+            }
+
+            if (!string.Equals(ComputeHash(definitionsPayload.Span), entry.Hash, StringComparison.OrdinalIgnoreCase))
+            {
+                return Result<LoadedContent>.Failure(GameDataErrors.BinaryInvalid(
+                    "The definitions artifact hash does not match its manifest entry."));
+            }
+
+            var bundle = loader.Load(definitionsPayload);
+            return bundle.IsSuccess
+                ? Create(manifest, schema, bundle.Value, clientVersion, ruleSetVersion, supportedSchemaVersion)
+                : Result<LoadedContent>.Failure(bundle.Error);
+        }
+
+        private static string ComputeHash(ReadOnlySpan<byte> payload)
+        {
+            using var algorithm = SHA256.Create();
+            var hash = algorithm.ComputeHash(payload.ToArray());
+            var builder = new StringBuilder(hash.Length * 2);
+            foreach (var value in hash)
+            {
+                builder.Append(value.ToString("x2", CultureInfo.InvariantCulture));
+            }
+
+            return builder.ToString();
         }
     }
 }
