@@ -1,0 +1,17 @@
+{
+  "name": "Weave.Unity.SceneFlow.PlayModeTests",
+  "rootNamespace": "Weave.Tests.SceneFlow",
+  "references": [
+    "Weave.Contracts",
+    "Weave.Kernel",
+    "Weave.Messaging",
+    "Weave.Unity.SceneFlow"
+  ],
+  "includePlatforms": [],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}
