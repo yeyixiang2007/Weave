@@ -312,15 +312,14 @@ namespace Weave.UI
                         : presentation == UIScreenPresentation.Modal
                             ? previous ?? CurrentPageEntryUnsafe()
                             : previous;
+                    RememberFocus(focusOwner);
                 }
-
-                RememberFocus(focusOwner);
 
                 foreach (var capability in definition.RequiredCapabilities)
                 {
                     if (!backend.Descriptor.Supports(capability))
                     {
-                        RestoreFocus(focusOwner);
+                        RestoreFocusIfOwned(focusOwner, navigationEpoch);
                         return Result.Failure(UIRouterErrors.UnsupportedCapability(
                             backend.Descriptor.Name,
                             request.Screen,
@@ -331,7 +330,7 @@ namespace Weave.UI
                 var opened = await OpenEntryAsync(backend, request, presentation, operation.Token);
                 if (!opened.IsSuccess)
                 {
-                    RestoreFocus(focusOwner);
+                    RestoreFocusIfOwned(focusOwner, navigationEpoch);
                     return Result.Failure(opened.Error);
                 }
 
@@ -339,7 +338,7 @@ namespace Weave.UI
                 var entered = await EnterAsync(entry, operation.Token);
                 if (!entered.IsSuccess || operation.IsCancellationRequested)
                 {
-                    await RestoreAfterFailedEntryAsync(focusOwner);
+                    await RestoreAfterFailedEntryAsync(focusOwner, navigationEpoch);
                     DisposeEntry(entry);
                     return entered.IsSuccess ? CancellationResult(request.Screen) : entered;
                 }
@@ -358,7 +357,7 @@ namespace Weave.UI
                     var suspended = await ExitAsync(previous, operation.Token, UIScreenLifecycle.Suspended);
                     if (!suspended.IsSuccess)
                     {
-                        await RestoreAfterFailedEntryAsync(previous);
+                        await RestoreAfterFailedEntryAsync(previous, navigationEpoch);
                         DisposeEntry(entry);
                         return suspended;
                     }
@@ -390,7 +389,7 @@ namespace Weave.UI
 
                 if (!committed)
                 {
-                    await RestoreAfterFailedEntryAsync(previous);
+                    await RestoreAfterFailedEntryAsync(previous, navigationEpoch);
                     DisposeEntry(entry);
                     return CancellationResult(request.Screen);
                 }
@@ -651,21 +650,64 @@ namespace Weave.UI
             return Result.Success();
         }
 
-        private static async Task RestoreAfterFailedEntryAsync(NavigationEntry? previous)
+        private async Task RestoreAfterFailedEntryAsync(
+            NavigationEntry? previous,
+            long navigationEpoch)
         {
             if (previous == null)
             {
                 return;
             }
 
-            if (previous.Lifecycle == UIScreenLifecycle.Suspended)
+            var shouldEnter = false;
+            lock (_stateGate)
+            {
+                if (!StillOwnsUnsafe(previous, navigationEpoch))
+                {
+                    return;
+                }
+
+                shouldEnter = previous.Lifecycle == UIScreenLifecycle.Suspended;
+            }
+
+            if (shouldEnter)
             {
                 await EnterAsync(previous, CancellationToken.None);
             }
 
-            previous.Lifecycle = UIScreenLifecycle.Active;
-            SetInputBlocked(previous, false);
-            RestoreFocus(previous);
+            lock (_stateGate)
+            {
+                if (!StillOwnsUnsafe(previous, navigationEpoch))
+                {
+                    return;
+                }
+
+                previous.Lifecycle = UIScreenLifecycle.Active;
+                SetInputBlocked(previous, false);
+                RestoreFocus(previous);
+            }
+        }
+
+        private bool StillOwnsUnsafe(NavigationEntry entry, long navigationEpoch)
+        {
+            return navigationEpoch == _navigationEpoch
+                && (ContainsReference(_pages, entry) || ContainsReference(_modals, entry));
+        }
+
+        private void RestoreFocusIfOwned(NavigationEntry? entry, long navigationEpoch)
+        {
+            if (entry == null)
+            {
+                return;
+            }
+
+            lock (_stateGate)
+            {
+                if (StillOwnsUnsafe(entry, navigationEpoch))
+                {
+                    RestoreFocus(entry);
+                }
+            }
         }
 
         private NavigationEntry? CurrentPageEntryUnsafe()
@@ -755,6 +797,19 @@ namespace Weave.UI
             for (var index = 0; index < entries.Count; index++)
             {
                 if (entries[index].Lease.Screen.Equals(screen))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsReference(List<NavigationEntry> entries, NavigationEntry candidate)
+        {
+            for (var index = 0; index < entries.Count; index++)
+            {
+                if (ReferenceEquals(entries[index], candidate))
                 {
                     return true;
                 }

@@ -381,6 +381,30 @@ namespace Weave.Tests
         }
 
         [Test]
+        public void CloseDuringDeferredModalEnterDoesNotRestoreReleasedPageFocus()
+        {
+            var backend = new RecordingBackend();
+            var pageLease = backend.CompleteOpen(Overview);
+            var modalLease = backend.CompleteOpen(Confirmation);
+            pageLease.ThrowOnRestoreAfterDispose = true;
+            using var router = CreateRouter(backend);
+            router.PushAsync(Request(Overview), UIRoutePresencePolicy.Allow).GetAwaiter().GetResult();
+            var enter = modalLease.DeferNextEnter();
+
+            var opening = router.ShowModalAsync(Request(Confirmation), UIRoutePresencePolicy.Allow);
+            router.Close();
+            enter.SetResult(Result.Success());
+            var result = opening.GetAwaiter().GetResult();
+
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(router.Diagnostics.Pages, Is.Empty);
+            Assert.That(router.Diagnostics.Modals, Is.Empty);
+            Assert.That(pageLease.DisposeCount, Is.EqualTo(1));
+            Assert.That(pageLease.RestoreFocusCount, Is.Zero);
+            Assert.That(modalLease.DisposeCount, Is.EqualTo(1));
+        }
+
+        [Test]
         public void ResetReportsLifecycleFailureAfterReleasingAllEntries()
         {
             var backend = new RecordingBackend();
@@ -566,6 +590,7 @@ namespace Weave.Tests
             public int RememberFocusCount { get; private set; }
             public int RestoreFocusCount { get; private set; }
             public bool IsInputBlocked { get; private set; }
+            public bool ThrowOnRestoreAfterDispose { get; set; }
 
             public Task<Result> EnterAsync(CancellationToken cancellationToken)
             {
@@ -635,7 +660,15 @@ namespace Weave.Tests
                 _activity?.Invoke($"remember:{Screen}");
             }
 
-            public void RestoreFocus() => RestoreFocusCount++;
+            public void RestoreFocus()
+            {
+                if (ThrowOnRestoreAfterDispose && DisposeCount > 0)
+                {
+                    throw new InvalidOperationException("Cannot restore focus after release.");
+                }
+
+                RestoreFocusCount++;
+            }
 
             public void Dispose()
             {
