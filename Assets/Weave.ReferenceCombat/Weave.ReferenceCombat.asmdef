@@ -1,0 +1,15 @@
+{
+  "name": "Weave.ReferenceCombat",
+  "rootNamespace": "Weave.ReferenceCombat",
+  "references": [
+    "Weave.Application",
+    "Weave.Contracts",
+    "Weave.GameData",
+    "Weave.Kernel",
+    "Weave.Replay",
+    "Weave.Simulation"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}

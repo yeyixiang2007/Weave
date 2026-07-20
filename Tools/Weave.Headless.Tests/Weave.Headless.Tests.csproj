@@ -18,6 +18,7 @@
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Replay\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Simulation\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Tests\EditMode\**\*.cs" />
+    <Compile Include="..\..\Assets\Weave.ReferenceCombat\**\*.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MessagePack" Version="2.5.198" />

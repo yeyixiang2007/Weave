@@ -1,0 +1,3 @@
+seed=12648430
+invariant=effect.budget.exhausted
+detail=recursive status application must leave authoritative state unchanged

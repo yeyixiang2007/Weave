@@ -1,0 +1,111 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using Weave.Application;
+using Weave.Contracts;
+using Weave.Kernel;
+using Weave.Replay;
+using Weave.Simulation;
+
+namespace Weave.ReferenceCombat
+{
+    public sealed class ReferenceCombatApplication
+    {
+        private readonly SessionCoordinator _session;
+
+        private ReferenceCombatApplication(
+            SimulationHost<ReferenceCombatState, ReferenceCombatCommand> host,
+            SessionCoordinator session,
+            ReferenceCombatReplaySink replaySink)
+        {
+            Host = host;
+            _session = session;
+            ReplaySink = replaySink;
+        }
+
+        public SimulationHost<ReferenceCombatState, ReferenceCombatCommand> Host { get; }
+
+        public ReferenceCombatReplaySink ReplaySink { get; }
+
+        public Result<CommandExecutionReceipt> Execute<TCommand>(TCommand command)
+            where TCommand : ReferenceCombatCommand => _session.Execute(command);
+
+        public static ReferenceCombatApplication Create(
+            ReferenceCombatRuleSet ruleSet,
+            SimulationSession session,
+            int frameBudget = 32)
+        {
+            var host = new SimulationHost<ReferenceCombatState, ReferenceCombatCommand>(ruleSet, session, frameBudget);
+            host.Start();
+            var dispatcher = new CommandDispatcher();
+            dispatcher.Register(new StrikeApplicationHandler(host));
+            dispatcher.Register(new StatusApplicationHandler(host));
+            var replayRegistry = Headless.ReferenceCombatHeadlessRunner.CreateReplayRegistry();
+            var sink = new ReferenceCombatReplaySink(host, replayRegistry);
+            var coordinator = new SessionCoordinator(
+                dispatcher,
+                new DirectTransactionBoundary(),
+                new ReplayCoordinator(sink),
+                new InMemoryCommandReceiptStore());
+            return new ReferenceCombatApplication(host, coordinator, sink);
+        }
+
+        private sealed class StrikeApplicationHandler : ICommandHandler<StrikeCommand>
+        {
+            private readonly SimulationHost<ReferenceCombatState, ReferenceCombatCommand> _host;
+
+            public StrikeApplicationHandler(SimulationHost<ReferenceCombatState, ReferenceCombatCommand> host) => _host = host;
+
+            public Result Handle(StrikeCommand command, CancellationToken cancellationToken) => Apply(_host, command);
+        }
+
+        private sealed class StatusApplicationHandler : ICommandHandler<ApplyStatusCommand>
+        {
+            private readonly SimulationHost<ReferenceCombatState, ReferenceCombatCommand> _host;
+
+            public StatusApplicationHandler(SimulationHost<ReferenceCombatState, ReferenceCombatCommand> host) => _host = host;
+
+            public Result Handle(ApplyStatusCommand command, CancellationToken cancellationToken) => Apply(_host, command);
+        }
+
+        private static Result Apply(
+            SimulationHost<ReferenceCombatState, ReferenceCombatCommand> host,
+            ReferenceCombatCommand command)
+        {
+            var application = host.Submit(command);
+            return application.Disposition == CommandDisposition.Applied
+                ? Result.Success()
+                : Result.Failure(new Error(
+                    "reference-combat.command." + application.Disposition.ToString().ToLowerInvariant(),
+                    ErrorCategory.Validation,
+                    application.Reason,
+                    false));
+        }
+    }
+
+    public sealed class ReferenceCombatReplaySink : IReplayCommandSink
+    {
+        private readonly SimulationHost<ReferenceCombatState, ReferenceCombatCommand> _host;
+        private readonly ReplayCommandRegistry _registry;
+        private readonly List<ReplayCommandEnvelope> _commands = new List<ReplayCommandEnvelope>();
+
+        internal ReferenceCombatReplaySink(
+            SimulationHost<ReferenceCombatState, ReferenceCombatCommand> host,
+            ReplayCommandRegistry registry)
+        {
+            _host = host;
+            _registry = registry;
+        }
+
+        public IReadOnlyList<ReplayCommandEnvelope> Commands => _commands.AsReadOnly();
+
+        public Result Append(ICommand command, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _commands.Add(_registry.Encode(_host.Tick.Value, command));
+            return Result.Success();
+        }
+    }
+}

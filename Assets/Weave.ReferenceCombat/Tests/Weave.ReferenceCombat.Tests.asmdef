@@ -1,0 +1,22 @@
+{
+  "name": "Weave.ReferenceCombat.Tests",
+  "rootNamespace": "Weave.ReferenceCombat.Tests",
+  "references": [
+    "Weave.Application",
+    "Weave.Contracts",
+    "Weave.GameData",
+    "Weave.Kernel",
+    "Weave.ReferenceCombat",
+    "Weave.Replay",
+    "Weave.Simulation"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}
