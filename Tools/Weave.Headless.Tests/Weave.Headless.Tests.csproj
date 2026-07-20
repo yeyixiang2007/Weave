@@ -17,12 +17,17 @@
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\GameData\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Replay\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Simulation\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Tests\EditMode\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Serialization\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Editor\**\*.cs" Exclude="..\..\Packages\com.weave.platform\Editor\UnityContent\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Tests\EditMode\**\*.cs"
+             Exclude="..\..\Packages\com.weave.platform\Tests\EditMode\UnityAssetBindingTests.cs" />
     <Compile Include="..\..\Assets\Weave.ReferenceCombat\**\*.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MessagePack" Version="2.5.198" />
+    <PackageReference Include="CsvHelper" Version="30.0.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />
     <PackageReference Include="NUnit" Version="3.13.3" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
   </ItemGroup>
