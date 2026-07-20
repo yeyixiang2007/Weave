@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Weave.Editor.Build;
 
-namespace Weave.Editor.UnityContent
+namespace Weave.Unity.Content
 {
     public static class UnityAssetBindingExporter
     {

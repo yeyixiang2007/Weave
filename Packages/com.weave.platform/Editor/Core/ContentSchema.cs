@@ -38,7 +38,7 @@ namespace Weave.Editor.Core
             Required = required;
             Minimum = minimum;
             Maximum = maximum;
-            ReferencedSchema = string.IsNullOrWhiteSpace(referencedSchema) ? null : referencedSchema.Trim();
+            ReferencedSchema = string.IsNullOrWhiteSpace(referencedSchema) ? null : referencedSchema!.Trim();
             ParticipatesInAcyclicGraph = participatesInAcyclicGraph;
 
             if (minimum.HasValue && maximum.HasValue && minimum.Value > maximum.Value)

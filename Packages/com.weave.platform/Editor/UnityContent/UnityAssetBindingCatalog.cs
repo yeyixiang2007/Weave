@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Weave.Contracts;
 using UnityEngine;
 
-namespace Weave.Editor.UnityContent
+namespace Weave.Unity.Content
 {
     [CreateAssetMenu(menuName = "Weave/Content/Unity Asset Binding Catalog")]
     public sealed class UnityAssetBindingCatalog : ScriptableObject
@@ -13,7 +13,8 @@ namespace Weave.Editor.UnityContent
         [SerializeField]
         private List<UnityAssetBinding> bindings = new List<UnityAssetBinding>();
 
-        public IReadOnlyList<UnityAssetBinding> Bindings => bindings;
+        public IReadOnlyList<UnityAssetBinding> Bindings =>
+            new System.Collections.ObjectModel.ReadOnlyCollection<UnityAssetBinding>(bindings);
 
         public void ReplaceBindings(IEnumerable<UnityAssetBinding> replacement)
         {

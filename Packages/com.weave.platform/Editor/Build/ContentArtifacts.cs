@@ -119,9 +119,38 @@ namespace Weave.Editor.Build
             }
 
             var sorted = supplied.OrderBy(item => item.RelativePath, StringComparer.Ordinal).ToList();
-            if (sorted.GroupBy(item => item.RelativePath, StringComparer.Ordinal).Any(group => group.Count() != 1))
+            if (sorted.GroupBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() != 1))
             {
-                throw new ArgumentException("Artifacts require unique paths.", nameof(artifacts));
+                throw new ArgumentException("Artifacts require unique portable paths.", nameof(artifacts));
+            }
+
+            var byPath = sorted.ToDictionary(item => item.RelativePath, StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in Manifest.Entries)
+            {
+                if (!byPath.TryGetValue(entry.Location, out var artifact))
+                {
+                    throw new ArgumentException(
+                        $"Manifest entry '{entry.Id}' has no matching artifact.", nameof(artifacts));
+                }
+
+                if (artifact.Bytes.LongLength != entry.ByteLength
+                    || !string.Equals(ComputeHash(artifact.Bytes), entry.Hash, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException(
+                        $"Manifest entry '{entry.Id}' does not match its artifact bytes.", nameof(artifacts));
+                }
+            }
+
+            var declaredLocations = new HashSet<string>(
+                Manifest.Entries.Select(entry => entry.Location), StringComparer.OrdinalIgnoreCase);
+            foreach (var artifact in sorted)
+            {
+                if (!string.Equals(artifact.RelativePath, "content-manifest.json", StringComparison.OrdinalIgnoreCase)
+                    && !declaredLocations.Contains(artifact.RelativePath))
+                {
+                    throw new ArgumentException(
+                        $"Artifact '{artifact.RelativePath}' is not declared by the manifest.", nameof(artifacts));
+                }
             }
 
             Artifacts = new ReadOnlyCollection<ContentArtifact>(sorted);
@@ -130,6 +159,19 @@ namespace Weave.Editor.Build
         public ContentManifest Manifest { get; }
 
         public IReadOnlyList<ContentArtifact> Artifacts { get; }
+
+        private static string ComputeHash(byte[] bytes)
+        {
+            using var algorithm = SHA256.Create();
+            var hash = algorithm.ComputeHash(bytes);
+            var builder = new StringBuilder(hash.Length * 2);
+            foreach (var value in hash)
+            {
+                builder.Append(value.ToString("x2", CultureInfo.InvariantCulture));
+            }
+
+            return builder.ToString();
+        }
     }
 
     public sealed class ContentArtifactBuilder

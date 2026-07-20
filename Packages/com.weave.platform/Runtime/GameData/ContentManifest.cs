@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
 using Weave.Contracts;
 using Weave.Kernel;
 
@@ -58,9 +60,9 @@ namespace Weave.GameData
                 throw new ArgumentException("Artifact content identifier is required.", nameof(id));
             }
 
-            if (string.IsNullOrWhiteSpace(location))
+            if (!IsSafeRelativePath(location))
             {
-                throw new ArgumentException("Artifact location is required.", nameof(location));
+                throw new ArgumentException("Artifact location must be a safe relative path.", nameof(location));
             }
 
             if (string.IsNullOrWhiteSpace(hash))
@@ -94,7 +96,7 @@ namespace Weave.GameData
 
             Id = id;
             Kind = kind;
-            Location = location.Trim();
+            Location = location.Trim().Replace('\\', '/');
             Hash = hash.Trim().ToLowerInvariant();
             ByteLength = byteLength;
             Dependencies = new ReadOnlyCollection<ContentId>(new List<ContentId>(sortedDependencies));
@@ -111,6 +113,21 @@ namespace Weave.GameData
         public long ByteLength { get; }
 
         public IReadOnlyList<ContentId> Dependencies { get; }
+
+        private static bool IsSafeRelativePath(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value) || Path.IsPathRooted(value))
+            {
+                return false;
+            }
+
+            var normalized = value.Replace('\\', '/');
+            var segments = normalized.Split('/');
+            return segments.All(segment => !string.IsNullOrWhiteSpace(segment)
+                && segment != "."
+                && segment != ".."
+                && segment.TrimEnd('.', ' ').Length == segment.Length);
+        }
     }
 
     public sealed class ContentCompatibility

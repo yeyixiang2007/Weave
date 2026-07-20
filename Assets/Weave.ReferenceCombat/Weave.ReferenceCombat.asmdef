@@ -5,6 +5,7 @@
     "Weave.Application",
     "Weave.Contracts",
     "Weave.GameData",
+    "Weave.Serialization",
     "Weave.Kernel",
     "Weave.Replay",
     "Weave.Simulation"

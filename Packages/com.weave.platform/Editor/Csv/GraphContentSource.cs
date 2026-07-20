@@ -88,6 +88,7 @@ namespace Weave.Editor.Csv
                     var record = Required(csv, RecordHeader).ToLowerInvariant();
                     var contentId = Required(csv, ContentIdHeader).ToLowerInvariant();
                     var graphType = Required(csv, GraphTypeHeader).ToLowerInvariant();
+                    ValidateRecordFields(csv, record);
                     var key = contentId + "\u001f" + graphType;
                     if (!drafts.TryGetValue(key, out var draft))
                     {
@@ -143,7 +144,8 @@ namespace Weave.Editor.Csv
                 TargetNodeIdHeader, EdgeKindHeader, ValueKeyHeader, ValueHeader,
                 RequiresAcyclicHeader
             };
-            if (required.Any(header => !headers.Contains(header, StringComparer.Ordinal)))
+            if (required.Any(header => !headers.Contains(header, StringComparer.Ordinal))
+                || headers.Any(header => !required.Contains(header, StringComparer.Ordinal)))
             {
                 throw new ContentSourceReadException(Source,
                     "Graph headers do not match the dedicated graph format.");
@@ -177,6 +179,26 @@ namespace Weave.Editor.Csv
                 ? parsed
                 : throw new ContentSourceReadException(csv.Context.Parser.RawRecord ?? "graph-source",
                     $"Graph field '{header}' must be true or false.");
+        }
+
+        private static void ValidateRecordFields(CsvReader csv, string record)
+        {
+            var disallowed = record switch
+            {
+                "graph" => new[] { NodeIdHeader, TargetNodeIdHeader, EdgeKindHeader, ValueKeyHeader, ValueHeader },
+                "node" => new[] { TargetNodeIdHeader, EdgeKindHeader, RequiresAcyclicHeader },
+                "edge" => new[] { RequiresAcyclicHeader, ValueKeyHeader, ValueHeader },
+                _ => Array.Empty<string>()
+            };
+
+            foreach (var header in disallowed)
+            {
+                if (!string.IsNullOrWhiteSpace(csv.GetField(header)))
+                {
+                    throw new ContentSourceReadException(csv.Context.Parser.RawRecord ?? "graph-source",
+                        $"Graph field '{header}' is not valid for record '{record}'.");
+                }
+            }
         }
 
         private sealed class GraphDraft
@@ -218,6 +240,12 @@ namespace Weave.Editor.Csv
                 _declaredNodes.Add(id);
                 if (string.IsNullOrWhiteSpace(valueKey))
                 {
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        throw new ContentSourceReadException(Source,
+                            "Graph node values require a ValueKey.");
+                    }
+
                     return;
                 }
 

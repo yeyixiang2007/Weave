@@ -235,6 +235,14 @@ namespace Weave.Tests
                 Is.EqualTo(new[] { "artifacts.definitions", "artifacts.visuals" }));
         }
 
+        [TestCase("{\"manifestVersion\":\"v\",\"manifestVersion\":\"v2\",\"gameDataVersion\":\"g\",\"compatibility\":{},\"entries\":[]}")]
+        [TestCase("{\"manifestVersion\":\"v\",\"gameDataVersion\":\"g\",\"extra\":true,\"compatibility\":{},\"entries\":[]}")]
+        public void ManifestCodecRejectsNonCanonicalJson(string payload)
+        {
+            Assert.Throws<ContentManifestFormatException>(() =>
+                new ContentManifestJsonCodec().Decode(Encoding.UTF8.GetBytes(payload)));
+        }
+
         [Test]
         public void CsvRowAndColumnOrderDoNotChangePublishedBytes()
         {

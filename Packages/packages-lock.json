@@ -38,7 +38,9 @@
       "version": "file:com.weave.platform",
       "depth": 0,
       "source": "embedded",
-      "dependencies": {}
+      "dependencies": {
+        "com.unity.nuget.newtonsoft-json": "3.2.1"
+      }
     },
     "com.unity.modules.imgui": {
       "version": "1.0.0",

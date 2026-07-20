@@ -6,9 +6,14 @@ using System.Collections.ObjectModel;
 
 namespace Weave.Editor.Core
 {
-    public interface ICsvRowSource
+    public interface IContentRowSource
     {
         IReadOnlyList<ContentSourceRow> ReadRows();
+    }
+
+    // Kept as a source-compatible adapter contract for existing callers.
+    public interface ICsvRowSource : IContentRowSource
+    {
     }
 
     public sealed class ContentSourceReadException : Exception

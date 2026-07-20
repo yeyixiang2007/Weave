@@ -15,12 +15,51 @@ using Weave.ReferenceCombat.ExtensionProof;
 using Weave.ReferenceCombat.Headless;
 using Weave.ReferenceCombat.TestKit;
 using Weave.Replay;
+using Weave.Serialization;
 using Weave.Simulation;
 
 namespace Weave.ReferenceCombat.Tests
 {
     public sealed class ReferenceCombatVerificationTests
     {
+        [Test]
+        public void PublishedGenericDefinitionsMaterializeIntoReferenceCombatTypes()
+        {
+            var bundle = new DefinitionBundle(
+                ReferenceCombatEvidence.GameDataVersion,
+                new GameDataSchemaVersion("combat-schema"),
+                new Definition[]
+                {
+                    new StructuredDefinition(
+                        ReferenceCombatEvidence.CombatId,
+                        new ContentId("combat"),
+                        new[]
+                        {
+                            new DefinitionField(0, "80"),
+                            new DefinitionField(1, "70"),
+                            new DefinitionField(2, ReferenceCombatEvidence.EmberId.Value)
+                        }),
+                    new StructuredDefinition(
+                        ReferenceCombatEvidence.EmberId,
+                        new ContentId("status"),
+                        new[]
+                        {
+                            new DefinitionField(0, "3"),
+                            new DefinitionField(1, "4"),
+                            new DefinitionField(2, "2")
+                        })
+                });
+
+            var codec = new GameDataBinaryCodec();
+            var payload = codec.Encode(bundle);
+            var decoded = codec.Load(payload);
+            Assert.That(decoded.IsSuccess, Is.True);
+            var registry = ReferenceCombatEvidence.CreateContentRegistry(payload, codec);
+
+            Assert.That(registry.Resolve<CombatDefinition>(ReferenceCombatEvidence.CombatId).IsSuccess, Is.True);
+            Assert.That(registry.Resolve<StatusEffectDefinition>(ReferenceCombatEvidence.EmberId).IsSuccess, Is.True);
+        }
+
         [Test]
         public void FixedEvidenceCarriesPinnedVersionsSeedCommandAndContent()
         {

@@ -5,7 +5,7 @@ using Weave.Contracts;
 using UnityEditor;
 using UnityEngine;
 
-namespace Weave.Editor.UnityContent
+namespace Weave.Unity.Content
 {
     [Serializable]
     public sealed class UnityAssetBinding

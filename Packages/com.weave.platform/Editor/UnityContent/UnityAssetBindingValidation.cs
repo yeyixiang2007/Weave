@@ -6,7 +6,7 @@ using System.Collections.ObjectModel;
 using Weave.Contracts;
 using UnityEditor;
 
-namespace Weave.Editor.UnityContent
+namespace Weave.Unity.Content
 {
     public static class UnityAssetBindingDiagnosticCodes
     {
@@ -86,6 +86,15 @@ namespace Weave.Editor.UnityContent
 
             foreach (var binding in catalog.Bindings)
             {
+                if (binding == null)
+                {
+                    diagnostics.Add(new UnityAssetBindingDiagnostic(
+                        "content.binding.entry_missing",
+                        string.Empty,
+                        "An asset binding entry is missing."));
+                    continue;
+                }
+
                 ValidateBinding(binding, contentIds, assetGuids, addressableKeys, diagnostics);
             }
 

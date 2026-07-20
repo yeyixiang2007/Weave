@@ -9,7 +9,7 @@ using UnityEngine;
 using Weave.Contracts;
 using Weave.Editor.Build;
 using Weave.Editor.Core;
-using Weave.Editor.UnityContent;
+using Weave.Unity.Content;
 using Weave.GameData;
 
 namespace Weave.Tests

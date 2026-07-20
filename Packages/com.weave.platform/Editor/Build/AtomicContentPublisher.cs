@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 
 namespace Weave.Editor.Build
@@ -42,6 +43,8 @@ namespace Weave.Editor.Build
 
     public sealed class AtomicContentPublisher
     {
+        private static readonly ConcurrentDictionary<string, object> DestinationLocks =
+            new ConcurrentDictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         private readonly IContentPublishStorage _storage;
 
         public AtomicContentPublisher(IContentPublishStorage storage)
@@ -61,55 +64,60 @@ namespace Weave.Editor.Build
                 throw new ArgumentException("Publish destination is required.", nameof(destination));
             }
 
-            var staging = destination + ".staging";
-            var backup = destination + ".backup";
-            Recover(destination, staging, backup);
-            var destinationMoved = false;
-            try
+            var lockKey = Path.GetFullPath(destination).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var destinationLock = DestinationLocks.GetOrAdd(lockKey, _ => new object());
+            lock (destinationLock)
             {
-                _storage.CreateDirectory(staging);
-                foreach (var artifact in build.Artifacts)
-                {
-                    _storage.WriteAllBytes(Path.Combine(staging, artifact.RelativePath), artifact.Bytes);
-                }
-
-                if (_storage.DirectoryExists(destination))
-                {
-                    _storage.MoveDirectory(destination, backup);
-                    destinationMoved = true;
-                }
-
-                _storage.MoveDirectory(staging, destination);
-                if (destinationMoved && _storage.DirectoryExists(backup))
-                {
-                    TryDelete(backup);
-                }
-            }
-            catch (Exception publishException)
-            {
-                Exception? recoveryException = null;
+                var staging = destination + ".staging";
+                var backup = destination + ".backup";
+                Recover(destination, staging, backup);
+                var destinationMoved = false;
                 try
                 {
-                    if (destinationMoved && _storage.DirectoryExists(backup) && !_storage.DirectoryExists(destination))
+                    _storage.CreateDirectory(staging);
+                    foreach (var artifact in build.Artifacts)
                     {
-                        _storage.MoveDirectory(backup, destination);
+                        _storage.WriteAllBytes(Path.Combine(staging, artifact.RelativePath), artifact.Bytes);
+                    }
+
+                    if (_storage.DirectoryExists(destination))
+                    {
+                        _storage.MoveDirectory(destination, backup);
+                        destinationMoved = true;
+                    }
+
+                    _storage.MoveDirectory(staging, destination);
+                    if (destinationMoved && _storage.DirectoryExists(backup))
+                    {
+                        DeleteOrThrow(backup);
                     }
                 }
-                catch (Exception exception)
+                catch (Exception publishException)
                 {
-                    recoveryException = exception;
-                }
-                finally
-                {
-                    TryDelete(staging);
-                }
+                    Exception? recoveryException = null;
+                    try
+                    {
+                        if (destinationMoved && _storage.DirectoryExists(backup) && !_storage.DirectoryExists(destination))
+                        {
+                            _storage.MoveDirectory(backup, destination);
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        recoveryException = exception;
+                    }
+                    finally
+                    {
+                        DeleteOrThrow(staging, publishException);
+                    }
 
-                if (recoveryException != null)
-                {
-                    throw new AggregateException("Content publish and recovery both failed.", publishException, recoveryException);
-                }
+                    if (recoveryException != null)
+                    {
+                        throw new AggregateException("Content publish and recovery both failed.", publishException, recoveryException);
+                    }
 
-                throw;
+                    throw;
+                }
             }
         }
 
@@ -120,24 +128,30 @@ namespace Weave.Editor.Build
                 _storage.MoveDirectory(backup, destination);
             }
 
-            TryDelete(staging);
+            DeleteOrThrow(staging);
             if (_storage.DirectoryExists(destination))
             {
-                TryDelete(backup);
+                DeleteOrThrow(backup);
             }
         }
 
-        private void TryDelete(string path)
+        private void DeleteOrThrow(string path, Exception? primary = null)
         {
+            if (!_storage.DirectoryExists(path))
+            {
+                return;
+            }
+
             try
             {
-                if (_storage.DirectoryExists(path))
-                {
-                    _storage.DeleteDirectory(path);
-                }
+                _storage.DeleteDirectory(path);
             }
-            catch
+            catch (Exception cleanupException)
             {
+                var message = primary == null
+                    ? $"Unable to remove publish transaction directory '{path}'."
+                    : $"Content publish failed and cleanup of '{path}' also failed.";
+                throw new IOException(message, cleanupException);
             }
         }
     }

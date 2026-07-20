@@ -124,6 +124,62 @@ namespace Weave.Tests
         }
 
         [Test]
+        public void MovingAFieldWireKeyIsRejected()
+        {
+            var previous = new ContentSchemaContract("legacy", new[]
+            {
+                new ContentTypeSchema("unit", new[]
+                {
+                    new ContentFieldSchema("health", 0, ContentFieldKind.Integer)
+                })
+            });
+            var current = new ContentSchemaContract("current", new[]
+            {
+                new ContentTypeSchema("unit", new[]
+                {
+                    new ContentFieldSchema("health", 1, ContentFieldKind.Integer)
+                })
+            });
+
+            var result = new ContentCompiler().Compile(new ContentCompilationRequest(
+                current,
+                new ICsvRowSource[] { new InMemoryCsvRows(Row("units.archer", "unit", new Dictionary<string, string>
+                {
+                    ["health"] = "4"
+                })) },
+                previous));
+
+            AssertRejected(result, "content.schema.wire_key_changed", "schema", "unit", "schema-contract");
+        }
+
+        [Test]
+        public void InvalidSchemaShapeProducesDiagnosticsInsteadOfThrowing()
+        {
+            var schema = new ContentSchemaContract("invalid", new[]
+            {
+                new ContentTypeSchema("unit", new[]
+                {
+                    new ContentFieldSchema("health", 0, ContentFieldKind.Integer),
+                    new ContentFieldSchema("health", 1, ContentFieldKind.Integer),
+                    new ContentFieldSchema("kind", 2, (ContentFieldKind)999)
+                })
+            });
+
+            var result = new ContentCompiler().Compile(new ContentCompilationRequest(
+                schema,
+                new ICsvRowSource[] { new InMemoryCsvRows(Row("units.archer", "unit", new Dictionary<string, string>
+                {
+                    ["health"] = "4",
+                    ["kind"] = "x"
+                })) }));
+
+            Assert.That(result.Succeeded, Is.False);
+            Assert.That(result.Records, Is.Empty);
+            Assert.That(result.Dependencies, Is.Empty);
+            Assert.That(result.Diagnostics.Select(item => item.Code), Does.Contain("content.schema.field_kind_invalid"));
+        }
+
+        [Test]
         public void EveryReportedErrorCarriesActionableContext()
         {
             var row = Row("units.archer", "unit", new Dictionary<string, string>

@@ -12,19 +12,19 @@ namespace Weave.Editor.Core
     {
         public ContentCompilationRequest(
             ContentSchemaContract schema,
-            IEnumerable<ICsvRowSource> sources,
+            IEnumerable<IContentRowSource> sources,
             ContentSchemaContract? previousSchema = null)
         {
             Schema = schema ?? throw new ArgumentNullException(nameof(schema));
             Sources = sources == null
                 ? throw new ArgumentNullException(nameof(sources))
-                : new ReadOnlyCollection<ICsvRowSource>(sources.ToList());
+                : new ReadOnlyCollection<IContentRowSource>(sources.ToList());
             PreviousSchema = previousSchema;
         }
 
         public ContentSchemaContract Schema { get; }
 
-        public IReadOnlyList<ICsvRowSource> Sources { get; }
+        public IReadOnlyList<IContentRowSource> Sources { get; }
 
         public ContentSchemaContract? PreviousSchema { get; }
     }
@@ -168,6 +168,16 @@ namespace Weave.Editor.Core
                         $"Wire key '{duplicateKey.Key.ToString(CultureInfo.InvariantCulture)}' is reused.",
                         "Assign a permanent unique wire key to every field.");
                 }
+
+                foreach (var field in schema.Fields)
+                {
+                    if (!Enum.IsDefined(typeof(ContentFieldKind), field.Kind))
+                    {
+                        AddSchema(diagnostics, "content.schema.field_kind_invalid", $"{schema.Name}.{field.Name}",
+                            "The field kind is not defined by the content protocol.",
+                            "Use a supported field kind or update the explicit protocol.");
+                    }
+                }
             }
 
             return schemas;
@@ -183,7 +193,10 @@ namespace Weave.Editor.Core
                 return;
             }
 
-            var currentTypes = current.Types.ToDictionary(type => type.Name, StringComparer.Ordinal);
+            var currentTypes = current.Types
+                .GroupBy(type => type.Name, StringComparer.Ordinal)
+                .Where(group => group.Count() == 1)
+                .ToDictionary(group => group.Key, group => group.Single(), StringComparer.Ordinal);
             foreach (var oldType in previous.Types)
             {
                 if (!currentTypes.TryGetValue(oldType.Name, out var currentType))
@@ -191,7 +204,14 @@ namespace Weave.Editor.Core
                     continue;
                 }
 
-                var currentByKey = currentType.Fields.ToDictionary(field => field.WireKey);
+                var currentByKey = currentType.Fields
+                    .GroupBy(field => field.WireKey)
+                    .Where(group => group.Count() == 1)
+                    .ToDictionary(group => group.Key, group => group.Single());
+                var currentByName = currentType.Fields
+                    .GroupBy(field => field.Name, StringComparer.Ordinal)
+                    .Where(group => group.Count() == 1)
+                    .ToDictionary(group => group.Key, group => group.Single(), StringComparer.Ordinal);
                 foreach (var oldField in oldType.Fields)
                 {
                     if (currentByKey.TryGetValue(oldField.WireKey, out var currentField)
@@ -201,12 +221,28 @@ namespace Weave.Editor.Core
                             $"Wire key '{oldField.WireKey.ToString(CultureInfo.InvariantCulture)}' changed from '{oldField.Name}' to '{currentField.Name}'.",
                             "Reserve removed wire keys and assign a new key to new fields.");
                     }
+
+                    if (currentByName.TryGetValue(oldField.Name, out var renamedField)
+                        && renamedField.WireKey != oldField.WireKey)
+                    {
+                        AddSchema(diagnostics, "content.schema.wire_key_changed", currentType.Name,
+                            $"Field '{oldField.Name}' changed wire key from '{oldField.WireKey.ToString(CultureInfo.InvariantCulture)}' to '{renamedField.WireKey.ToString(CultureInfo.InvariantCulture)}'.",
+                            "Keep the historical wire key or add an explicit migration.");
+                    }
+
+                    if (currentByName.TryGetValue(oldField.Name, out var changedField)
+                        && changedField.Kind != oldField.Kind)
+                    {
+                        AddSchema(diagnostics, "content.schema.kind_changed", currentType.Name,
+                            $"Field '{oldField.Name}' changed value kind.",
+                            "Keep the historical value kind or add an explicit migration.");
+                    }
                 }
             }
         }
 
         private static List<ContentSourceRow> ReadRows(
-            IEnumerable<ICsvRowSource> sources,
+            IEnumerable<IContentRowSource> sources,
             ICollection<ContentDiagnostic> diagnostics)
         {
             var rows = new List<ContentSourceRow>();
@@ -221,7 +257,7 @@ namespace Weave.Editor.Core
                         "$source",
                         "source-provider",
                         "A source provider is missing.",
-                        "Register a valid structured CSV row source."));
+                        "Register a valid structured content row source."));
                     continue;
                 }
 
@@ -238,7 +274,7 @@ namespace Weave.Editor.Core
                         "$source",
                         exception.SourceName,
                         exception.Message,
-                        "Correct the CSV encoding, header, or record syntax."));
+                        "Correct the source encoding, header, or record syntax."));
                 }
             }
 
@@ -272,7 +308,15 @@ namespace Weave.Editor.Core
             ICollection<ContentDiagnostic> diagnostics)
         {
             var output = new SortedDictionary<int, string>();
-            var fields = schema.Fields.ToDictionary(field => field.Name, StringComparer.Ordinal);
+            var fields = schema.Fields
+                .GroupBy(field => field.Name, StringComparer.Ordinal)
+                .Where(group => group.Count() == 1)
+                .ToDictionary(group => group.Key, group => group.Single(), StringComparer.Ordinal);
+            if (fields.Count != schema.Fields.Count
+                || schema.Fields.GroupBy(field => field.WireKey).Any(group => group.Count() > 1))
+            {
+                return new SortedDictionary<int, string>();
+            }
 
             foreach (var unexpected in row.Values.Keys.Where(key => !fields.ContainsKey(key)).OrderBy(key => key, StringComparer.Ordinal))
             {
@@ -301,6 +345,11 @@ namespace Weave.Editor.Core
 
             foreach (var field in schema.Fields)
             {
+                if (!Enum.IsDefined(typeof(ContentFieldKind), field.Kind))
+                {
+                    continue;
+                }
+
                 row.TryGetValue(field.Name, out var rawValue);
                 var value = rawValue?.Trim() ?? string.Empty;
                 if (value.Length == 0)

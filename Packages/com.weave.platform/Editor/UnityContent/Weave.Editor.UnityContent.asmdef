@@ -1,6 +1,6 @@
 {
-  "name": "Weave.Editor.UnityContent",
-  "rootNamespace": "Weave.Editor.UnityContent",
+  "name": "Weave.Unity.Content",
+  "rootNamespace": "Weave.Unity.Content",
   "references": [
     "Weave.Contracts",
     "Weave.Editor.Build"
