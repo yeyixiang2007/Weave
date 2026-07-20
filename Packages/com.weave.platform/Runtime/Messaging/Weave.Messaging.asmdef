@@ -1,0 +1,10 @@
+{
+  "name": "Weave.Messaging",
+  "rootNamespace": "Weave.Messaging",
+  "references": [
+    "Weave.Contracts"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}
