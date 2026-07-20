@@ -103,7 +103,18 @@ namespace Weave.Product.Tests
 
             var modal = FindSceneObject(ConfirmationModal);
             Assert.That(modal.GetComponent<Image>().raycastTarget, Is.True);
+            Assert.That(details.activeInHierarchy, Is.True);
             Assert.That(EventSystem.current.currentSelectedGameObject?.name, Is.EqualTo("Cancel"));
+
+            var blockedInvocations = 0;
+            strikeTrigger.onClick.AddListener(() => blockedInvocations++);
+            ExecuteEvents.Execute(
+                strikeTrigger.gameObject,
+                new PointerEventData(EventSystem.current),
+                ExecuteEvents.pointerClickHandler);
+            yield return WaitForNavigation();
+            Assert.That(blockedInvocations, Is.Zero);
+            Assert.That(FindSceneObjects(ConfirmationModal), Has.Length.EqualTo(1));
 
             var gamepad = InputSystem.AddDevice<Gamepad>();
             try

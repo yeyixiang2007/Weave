@@ -242,6 +242,51 @@ namespace Weave.Tests
         }
 
         [Test]
+        public void OpenModalRejectsPageStackMutationUntilModalCloses()
+        {
+            var backend = new RecordingBackend();
+            var pageLease = backend.CompleteOpen(Overview);
+            backend.CompleteOpen(Confirmation);
+            using var router = CreateRouter(backend);
+            router.PushAsync(Request(Overview), UIRoutePresencePolicy.Allow).GetAwaiter().GetResult();
+            router.ShowModalAsync(Request(Confirmation), UIRoutePresencePolicy.Allow).GetAwaiter().GetResult();
+
+            var pushed = router.PushAsync(Request(Details), UIRoutePresencePolicy.Allow).GetAwaiter().GetResult();
+            var replaced = router.ReplaceAsync(Request(Details), UIRoutePresencePolicy.Allow).GetAwaiter().GetResult();
+            var popped = router.PopAsync().GetAwaiter().GetResult();
+
+            Assert.That(new[] { pushed, replaced, popped }.All(result => !result.IsSuccess), Is.True);
+            Assert.That(new[] { pushed, replaced, popped }.All(
+                result => result.Error.Code == "ui.navigation.modal_open"), Is.True);
+            Assert.That(router.Diagnostics.Pages.Select(item => item.Screen), Is.EqualTo(new[] { Overview }));
+            Assert.That(router.Diagnostics.Modals.Select(item => item.Screen), Is.EqualTo(new[] { Confirmation }));
+            Assert.That(pageLease.IsInputBlocked, Is.True);
+            Assert.That(backend.OpenCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void FailedModalEnterRestoresPageFocus()
+        {
+            var backend = new RecordingBackend();
+            var pageLease = backend.CompleteOpen(Overview);
+            var modalLease = backend.CompleteOpen(Confirmation);
+            modalLease.FailNextEnter();
+            using var router = CreateRouter(backend);
+            router.PushAsync(Request(Overview), UIRoutePresencePolicy.Allow).GetAwaiter().GetResult();
+
+            var result = router.ShowModalAsync(Request(Confirmation), UIRoutePresencePolicy.Allow)
+                .GetAwaiter().GetResult();
+
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error.Code, Is.EqualTo("ui.screen.lifecycle_failed"));
+            Assert.That(router.Diagnostics.Modals, Is.Empty);
+            Assert.That(pageLease.RememberFocusCount, Is.EqualTo(1));
+            Assert.That(pageLease.RestoreFocusCount, Is.EqualTo(1));
+            Assert.That(pageLease.IsInputBlocked, Is.False);
+            Assert.That(modalLease.DisposeCount, Is.EqualTo(1));
+        }
+
+        [Test]
         public void ScreenLifecycleOwnsCreateBindEnterExitUnbindAndDisposeOrder()
         {
             var backend = new RecordingBackend();
@@ -502,6 +547,7 @@ namespace Weave.Tests
             private TaskCompletionSource<Result>? _deferredEnter;
             private TaskCompletionSource<Result>? _deferredExit;
             private bool _failExit;
+            private bool _failEnter;
 
             public RecordingLease(
                 UIScreenKey screen,
@@ -531,6 +577,13 @@ namespace Weave.Tests
                     var deferred = _deferredEnter;
                     _deferredEnter = null;
                     return deferred.Task;
+                }
+
+                if (_failEnter)
+                {
+                    _failEnter = false;
+                    return Task.FromResult(Result.Failure(
+                        UIRouterErrors.LifecycleFailed(Screen, "enter", "Injected lifecycle failure.")));
                 }
 
                 return Task.FromResult(Result.Success());
@@ -571,6 +624,8 @@ namespace Weave.Tests
             }
 
             public void FailNextExit() => _failExit = true;
+
+            public void FailNextEnter() => _failEnter = true;
 
             public void SetInputBlocked(bool isBlocked) => IsInputBlocked = isBlocked;
 

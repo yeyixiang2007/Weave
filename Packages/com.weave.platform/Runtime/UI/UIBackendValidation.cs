@@ -130,6 +130,12 @@ namespace Weave.UI
             $"The {presentation} stack is empty.",
             false);
 
+        public static Error PageNavigationBlockedByModal() => new Error(
+            "ui.navigation.modal_open",
+            ErrorCategory.Conflict,
+            "Page navigation is unavailable while a modal is open.",
+            false);
+
         public static Error LifecycleFailed(UIScreenKey screen, string activity, string reason) => new Error(
             "ui.screen.lifecycle_failed",
             ErrorCategory.Unavailable,

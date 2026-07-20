@@ -295,6 +295,11 @@ namespace Weave.UI
 
                     backend = _backend;
                     navigationEpoch = _navigationEpoch;
+                    if (presentation == UIScreenPresentation.Page && _modals.Count > 0)
+                    {
+                        return Result.Failure(UIRouterErrors.PageNavigationBlockedByModal());
+                    }
+
                     stack = presentation == UIScreenPresentation.Page ? _pages : _modals;
                     if (presencePolicy == UIRoutePresencePolicy.Reject && Contains(stack, request.Screen))
                     {
@@ -315,6 +320,7 @@ namespace Weave.UI
                 {
                     if (!backend.Descriptor.Supports(capability))
                     {
+                        RestoreFocus(focusOwner);
                         return Result.Failure(UIRouterErrors.UnsupportedCapability(
                             backend.Descriptor.Name,
                             request.Screen,
@@ -325,6 +331,7 @@ namespace Weave.UI
                 var opened = await OpenEntryAsync(backend, request, presentation, operation.Token);
                 if (!opened.IsSuccess)
                 {
+                    RestoreFocus(focusOwner);
                     return Result.Failure(opened.Error);
                 }
 
@@ -332,6 +339,7 @@ namespace Weave.UI
                 var entered = await EnterAsync(entry, operation.Token);
                 if (!entered.IsSuccess || operation.IsCancellationRequested)
                 {
+                    await RestoreAfterFailedEntryAsync(focusOwner);
                     DisposeEntry(entry);
                     return entered.IsSuccess ? CancellationResult(request.Screen) : entered;
                 }
@@ -432,6 +440,11 @@ namespace Weave.UI
                     }
 
                     var stack = presentation == UIScreenPresentation.Page ? _pages : _modals;
+                    if (presentation == UIScreenPresentation.Page && _modals.Count > 0)
+                    {
+                        return Result.Failure(UIRouterErrors.PageNavigationBlockedByModal());
+                    }
+
                     if (stack.Count == 0)
                     {
                         return Result.Failure(UIRouterErrors.EmptyStack(presentation));
