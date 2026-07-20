@@ -302,7 +302,7 @@ namespace Weave.Tests
                 "duplicate.graph",
                 sourceText + "graph|graphs.quest|quest||||||true\n");
 
-            Assert.That(bomSource.ReadGraphs(), Has.Count.EqualTo(1));
+            Assert.That(bomSource.ReadGraphs().Count, Is.EqualTo(1));
             Assert.Throws<ContentSourceReadException>(() => duplicateSource.ReadGraphs());
         }
 
