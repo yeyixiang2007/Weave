@@ -122,6 +122,7 @@ namespace Weave.ReferenceCombat.UI
     {
         private readonly EntityId _attacker;
         private readonly IReferenceCombatOverviewCommands _commands;
+        private readonly IReferenceCombatFlowActions? _flowActions;
         private readonly ObservableSnapshot<ReferenceCombatOverviewSnapshot> _snapshot;
         private ReferenceCombatOverviewSnapshot _sourceSnapshot;
         private bool _isDisposed;
@@ -129,9 +130,18 @@ namespace Weave.ReferenceCombat.UI
         public ReferenceCombatOverviewPageViewModel(
             EntityId attacker,
             IReferenceCombatOverviewCommands commands)
+            : this(attacker, commands, flowActions: null)
+        {
+        }
+
+        public ReferenceCombatOverviewPageViewModel(
+            EntityId attacker,
+            IReferenceCombatOverviewCommands commands,
+            IReferenceCombatFlowActions? flowActions)
         {
             _attacker = attacker;
             _commands = commands ?? throw new ArgumentNullException(nameof(commands));
+            _flowActions = flowActions;
             _sourceSnapshot = new ReferenceCombatOverviewSnapshot(
                 Array.Empty<CombatantOverview>(),
                 selectedTarget: null,
@@ -181,6 +191,18 @@ namespace Weave.ReferenceCombat.UI
         {
             ThrowIfDisposed();
             Publish(_sourceSnapshot.Combatants, selectedTarget: null);
+        }
+
+        public bool RequestCombatantDetails(EntityId combatantId)
+        {
+            ThrowIfDisposed();
+            if (_flowActions == null || !ContainsCombatant(_sourceSnapshot.Combatants, combatantId))
+            {
+                return false;
+            }
+
+            _flowActions.RequestCombatantDetails(combatantId);
+            return true;
         }
 
         public bool RequestStrike()
@@ -235,6 +257,21 @@ namespace Weave.ReferenceCombat.UI
             foreach (var combatant in combatants)
             {
                 if (combatant.CombatantId.Equals(target.Value))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsCombatant(
+            IReadOnlyList<CombatantOverview> combatants,
+            EntityId combatantId)
+        {
+            foreach (var combatant in combatants)
+            {
+                if (combatant.CombatantId.Equals(combatantId))
                 {
                     return true;
                 }
