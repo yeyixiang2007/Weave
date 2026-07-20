@@ -1,0 +1,17 @@
+{
+  "name": "Weave.Unity.Adapter.Tests",
+  "rootNamespace": "Weave.Tests.UnityAdapter",
+  "references": [
+    "Weave.Simulation",
+    "Weave.Unity.Adapter"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Weave.Unity.Adapter",
+  "rootNamespace": "Weave.Unity.Adapter",
+  "references": [
+    "Weave.Contracts",
+    "Weave.Simulation"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

@@ -21,7 +21,8 @@ namespace Weave.Tests
         public void EngineIndependentSourcesAvoidUnityDependencies()
         {
             var runtimeRoot = FindRuntimeRoot();
-            var sourceFiles = Directory.GetFiles(runtimeRoot, "*.cs", SearchOption.AllDirectories);
+            var sourceFiles = Directory.GetFiles(runtimeRoot, "*.cs", SearchOption.AllDirectories)
+                .Where(sourceFile => !IsUnityIntegrationSource(runtimeRoot, sourceFile));
 
             foreach (var sourceFile in sourceFiles)
             {
@@ -37,13 +38,29 @@ namespace Weave.Tests
         public void RuntimeAssemblyDefinitionsExcludeEngineReferences()
         {
             var runtimeRoot = FindRuntimeRoot();
-            var assemblyDefinitions = Directory.GetFiles(runtimeRoot, "*.asmdef", SearchOption.AllDirectories);
+            var assemblyDefinitions = Directory.GetFiles(runtimeRoot, "*.asmdef", SearchOption.AllDirectories)
+                .Where(assemblyDefinition => !IsUnityIntegrationSource(runtimeRoot, assemblyDefinition))
+                .ToArray();
 
             Assert.That(assemblyDefinitions, Is.Not.Empty);
             foreach (var assemblyDefinition in assemblyDefinitions)
             {
                 var json = File.ReadAllText(assemblyDefinition);
                 Assert.That(json.Contains("\"noEngineReferences\": true"), Is.True, assemblyDefinition);
+            }
+        }
+
+        [Test]
+        public void EngineIndependentAssembliesDoNotDependOnUnityIntegration()
+        {
+            var runtimeRoot = FindRuntimeRoot();
+            var assemblyDefinitions = Directory.GetFiles(runtimeRoot, "*.asmdef", SearchOption.AllDirectories)
+                .Where(assemblyDefinition => !IsUnityIntegrationSource(runtimeRoot, assemblyDefinition));
+
+            foreach (var assemblyDefinition in assemblyDefinitions)
+            {
+                var json = File.ReadAllText(assemblyDefinition);
+                Assert.That(json.Contains("Weave.Unity."), Is.False, assemblyDefinition);
             }
         }
 
@@ -62,6 +79,12 @@ namespace Weave.Tests
             }
 
             throw new DirectoryNotFoundException("Weave runtime sources were not found.");
+        }
+
+        private static bool IsUnityIntegrationSource(string runtimeRoot, string sourcePath)
+        {
+            var unityRoot = Path.Combine(runtimeRoot, "Unity") + Path.DirectorySeparatorChar;
+            return sourcePath.StartsWith(unityRoot, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

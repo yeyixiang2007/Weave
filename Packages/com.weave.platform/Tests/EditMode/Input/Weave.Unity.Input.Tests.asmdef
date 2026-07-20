@@ -1,0 +1,17 @@
+{
+  "name": "Weave.Unity.Input.Tests",
+  "rootNamespace": "Weave.Tests.Unity.Input",
+  "references": [
+    "Weave.Contracts",
+    "Weave.Unity.Input"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

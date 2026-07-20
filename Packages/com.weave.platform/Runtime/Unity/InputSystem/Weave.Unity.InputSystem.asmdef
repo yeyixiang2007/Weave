@@ -1,0 +1,11 @@
+{
+  "name": "Weave.Unity.InputSystem",
+  "rootNamespace": "Weave.Unity.Input",
+  "references": [
+    "Weave.Unity.Input",
+    "Unity.InputSystem"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}
