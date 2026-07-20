@@ -84,6 +84,32 @@ namespace Weave.Tests.UnityPresentation
             Assert.That(repeatedReport.ObservedEventCount, Is.Zero);
         }
 
+        [Test]
+        public void CueScopeReleasesLateHandleAfterShutdown()
+        {
+            var scope = new PresentationCueScope();
+            var releaseCount = 0;
+            scope.Dispose();
+            var handle = new AudioCueHandle(() => releaseCount++);
+
+            Assert.That(() => scope.Own(handle), Throws.TypeOf<ObjectDisposedException>());
+            handle.Dispose();
+
+            Assert.That(releaseCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CueScopeReportsCleanupFailureAfterReleasingEveryHandle()
+        {
+            var scope = new PresentationCueScope();
+            var releaseCount = 0;
+            scope.Own(new AudioCueHandle(() => releaseCount++));
+            scope.Own(new AudioCueHandle(() => throw new InvalidOperationException("Injected release failure.")));
+
+            Assert.That(() => scope.Dispose(), Throws.TypeOf<AggregateException>());
+            Assert.That(releaseCount, Is.EqualTo(1));
+        }
+
         private sealed class IdentityMapper : IPresentationCueMapper<string, string>
         {
             public bool TryMap(CommittedEvent<string> committedEvent, out string cue)

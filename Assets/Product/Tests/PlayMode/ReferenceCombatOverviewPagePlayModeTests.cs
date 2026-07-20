@@ -228,7 +228,7 @@ namespace Weave.Product.Tests
             }
 
             yield return null;
-            yield return Resources.UnloadUnusedAssets();
+            yield return UnityEngine.Resources.UnloadUnusedAssets();
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
@@ -503,7 +503,7 @@ namespace Weave.Product.Tests
 
         private static GameObject[] FindSceneObjects(string name)
         {
-            return Resources.FindObjectsOfTypeAll<GameObject>()
+            return UnityEngine.Resources.FindObjectsOfTypeAll<GameObject>()
                 .Where(item => item.scene.IsValid() && item.name == name)
                 .ToArray();
         }
@@ -517,14 +517,14 @@ namespace Weave.Product.Tests
 
         private static T FindSingle<T>() where T : UnityEngine.Object
         {
-            return Resources.FindObjectsOfTypeAll<T>()
+            return UnityEngine.Resources.FindObjectsOfTypeAll<T>()
                 .Where(item => !(item is Component component) || component.gameObject.scene.IsValid())
                 .Single();
         }
 
         private static T[] FindSceneObjects<T>() where T : UnityEngine.Object
         {
-            return Resources.FindObjectsOfTypeAll<T>()
+            return UnityEngine.Resources.FindObjectsOfTypeAll<T>()
                 .Where(item => !(item is Component component) || component.gameObject.scene.IsValid())
                 .ToArray();
         }

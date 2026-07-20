@@ -53,7 +53,7 @@ namespace Weave.Product.Tests
         private static T FindSingle<T>()
             where T : Object
         {
-            var objects = Resources.FindObjectsOfTypeAll<T>()
+            var objects = UnityEngine.Resources.FindObjectsOfTypeAll<T>()
                 .Where(item => !EditorOnly(item))
                 .ToArray();
             Assert.That(objects, Has.Length.EqualTo(1), typeof(T).FullName);
