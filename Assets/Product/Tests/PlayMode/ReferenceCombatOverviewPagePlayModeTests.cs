@@ -9,6 +9,8 @@ using TMPro;
 using RTLTMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.Profiling;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -18,6 +20,7 @@ using VContainer;
 using Weave.Product.Composition;
 using Weave.ReferenceCombat.UI;
 using Weave.Kernel;
+using Weave.Localization;
 using Weave.UI;
 using Weave.Unity.Bootstrap;
 using Weave.Unity.UI;
@@ -69,6 +72,24 @@ namespace Weave.Product.Tests
             Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(english.gameObject));
             Assert.That(english.navigation.mode, Is.Not.EqualTo(Navigation.Mode.None));
 
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                InputSystem.QueueStateEvent(
+                    gamepad,
+                    new GamepadState().WithButton(GamepadButton.DpadRight));
+                InputSystem.Update();
+                yield return null;
+                InputSystem.QueueStateEvent(gamepad, new GamepadState());
+                InputSystem.Update();
+                yield return null;
+                Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(arabic.gameObject));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(gamepad);
+            }
+
             arabic.onClick.Invoke();
             yield return null;
             Canvas.ForceUpdateCanvases();
@@ -100,6 +121,54 @@ namespace Weave.Product.Tests
                 Is.Not.Empty);
 
             UnityEngine.Object.Destroy(FindSingle<RootLifetimeScope>().gameObject);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ReplacingLocalizationAdapterRerendersOpenPageDirectionFontAndText()
+        {
+            yield return LoadBootstrap();
+            var rootScope = FindSingle<RootLifetimeScope>();
+            var localization = rootScope.Container.Resolve<LocalizationSession>();
+            var page = FindSceneObject(PageName);
+            var title = FindDescendant(page, "Title").GetComponent<RTLTextMeshPro>();
+            var content = FindDescendant(page, "Overview Content").GetComponent<RectTransform>();
+            var replacementTitle = "\u0648\u0627\u062c\u0647\u0629 \u0642\u062a\u0627\u0644 \u0628\u062f\u064a\u0644\u0629";
+            var arabic = new LocaleId("ar-replacement");
+            var profile = new LocaleTextProfile(
+                arabic,
+                WritingDirection.RightToLeft,
+                new[]
+                {
+                    new FontResourceId("Fonts/NotoSansArabic"),
+                    new FontResourceId("Fonts/NotoSans")
+                },
+                wrapping: TextWrappingPreference.Word,
+                expectedExpansion: 1.55f,
+                requiresContextualShaping: true);
+            localization.ReplaceAdapter(new DictionaryLocalizationAdapter(
+                arabic,
+                new[] { profile },
+                new[]
+                {
+                    new LocalizationEntry(
+                        arabic,
+                        new LocalizationKey("reference-combat.overview.title"),
+                        replacementTitle)
+                }));
+
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Assert.That(title.OriginalText, Is.EqualTo(replacementTitle));
+            Assert.That(title.isRightToLeftText, Is.True);
+            Assert.That(title.ForceFix, Is.True);
+            Assert.That(title.font, Is.Not.Null);
+            Assert.That(title.font.name, Does.Contain("NotoSansArabic"));
+            Assert.That(content.anchorMin.x, Is.EqualTo(0.32f).Within(0.001f));
+            Assert.That(content.anchorMax.x, Is.EqualTo(0.94f).Within(0.001f));
+
+            UnityEngine.Object.Destroy(rootScope.gameObject);
             yield return null;
         }
 
@@ -144,6 +213,7 @@ namespace Weave.Product.Tests
             yield return null;
             GC.Collect();
             var memoryBeforeChurn = Profiler.GetMonoUsedSizeLong();
+            var collectionsBeforeChurn = GC.CollectionCount(0);
 
             for (var visit = 0; visit < NavigationChurn; visit++)
             {
@@ -165,6 +235,7 @@ namespace Weave.Product.Tests
             var retainedMemory = Profiler.GetMonoUsedSizeLong() - memoryBeforeChurn;
 
             Assert.That(FindSceneObjects(PageName), Has.Length.EqualTo(1));
+            Assert.That(GC.CollectionCount(0), Is.GreaterThan(collectionsBeforeChurn));
             Assert.That(retainedMemory, Is.LessThan(8L * 1024L * 1024L));
 
             UnityEngine.Object.Destroy(rootScope.gameObject);
