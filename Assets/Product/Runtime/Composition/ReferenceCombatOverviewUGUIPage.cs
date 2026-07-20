@@ -2,10 +2,10 @@
 
 using System;
 using System.Collections.Generic;
+using RTLTMPro;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using Weave.Accessibility;
 using Weave.Binding;
@@ -101,13 +101,12 @@ namespace Weave.Product.Composition
             var background = root.AddComponent<Image>();
             background.color = PageBackground;
 
-            EnsureEventSystem(root.transform);
             var safeArea = CreateObject("Safe Area", root.transform);
             Stretch(safeArea);
             safeArea.gameObject.AddComponent<SafeAreaLayout>();
 
             var content = CreateObject("Overview Content", safeArea);
-            Stretch(content, new Vector2(72f, 56f), new Vector2(-72f, -56f));
+            SetContentBounds(content, rightToLeft: false);
             var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
             layout.spacing = 20f;
             layout.childAlignment = TextAnchor.UpperLeft;
@@ -128,11 +127,11 @@ namespace Weave.Product.Composition
             localeBar.gameObject.AddComponent<LayoutElement>().preferredHeight = 56f;
             var localeLayout = localeBar.gameObject.AddComponent<HorizontalLayoutGroup>();
             localeLayout.spacing = 12f;
-            localeLayout.childControlWidth = false;
+            localeLayout.childControlWidth = true;
             localeLayout.childForceExpandWidth = false;
             localeLayout.childAlignment = TextAnchor.MiddleLeft;
-            var english = CreateButton("English Locale", localeBar, 150f);
-            var arabic = CreateButton("Arabic Locale", localeBar, 150f);
+            var english = CreateButton("English Locale", localeBar, 220f);
+            var arabic = CreateButton("Arabic Locale", localeBar, 220f);
 
             var combatants = CreateObject("Combatants", content);
             var combatantsLayout = combatants.gameObject.AddComponent<VerticalLayoutGroup>();
@@ -174,7 +173,7 @@ namespace Weave.Product.Composition
             Color color)
         {
             var rect = CreateObject(name, parent);
-            var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            var text = rect.gameObject.AddComponent<RTLTextMeshPro>();
             text.fontSize = fontSize;
             text.fontStyle = fontStyle;
             text.color = color;
@@ -187,6 +186,7 @@ namespace Weave.Product.Composition
         private Button CreateButton(string name, Transform parent, float width)
         {
             var rect = CreateObject(name, parent);
+            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
             var image = rect.gameObject.AddComponent<Image>();
             image.color = Surface;
             var button = rect.gameObject.AddComponent<Button>();
@@ -206,7 +206,7 @@ namespace Weave.Product.Composition
 
             var labelRect = CreateObject("Label", rect);
             Stretch(labelRect, new Vector2(18f, 8f), new Vector2(-18f, -8f));
-            var label = labelRect.gameObject.AddComponent<TextMeshProUGUI>();
+            var label = labelRect.gameObject.AddComponent<RTLTextMeshPro>();
             label.fontSize = 23f;
             label.fontStyle = FontStyles.Bold;
             label.color = TextPrimary;
@@ -233,20 +233,6 @@ namespace Weave.Product.Composition
             rect.anchorMax = Vector2.one;
             rect.offsetMin = offsetMin ?? Vector2.zero;
             rect.offsetMax = offsetMax ?? Vector2.zero;
-        }
-
-        private static void EnsureEventSystem(Transform parent)
-        {
-            if (EventSystem.current != null)
-            {
-                return;
-            }
-
-            var eventSystem = new GameObject("UGUI Event System");
-            eventSystem.transform.SetParent(parent, false);
-            eventSystem.AddComponent<EventSystem>();
-            var input = eventSystem.AddComponent<InputSystemUIInputModule>();
-            input.AssignDefaultActions();
         }
 
         private LocalizedText Resolve(string key, string fallback, params LocalizationArgument[] arguments)
@@ -391,6 +377,7 @@ namespace Weave.Product.Composition
             private void ApplyDirection(LocaleTextProfile profile)
             {
                 var rtl = profile.WritingDirection == WritingDirection.RightToLeft;
+                SetContentBounds(_content, rtl);
                 var alignment = rtl ? TextAlignmentOptions.TopRight : TextAlignmentOptions.TopLeft;
                 _title.alignment = alignment;
                 _subtitle.alignment = alignment;
@@ -402,10 +389,19 @@ namespace Weave.Product.Composition
 
             private void ApplyText(TMP_Text target, LocalizedText localized)
             {
-                target.text = localized.Value;
-                target.isRightToLeftText = localized.Profile.WritingDirection == WritingDirection.RightToLeft;
                 target.font = _owner._fontResolver.Resolve(localized.Profile);
                 target.enableWordWrapping = localized.Profile.Wrapping != TextWrappingPreference.Character;
+                if (target is RTLTextMeshPro shapedText)
+                {
+                    shapedText.Farsi = false;
+                    shapedText.ForceFix = localized.Profile.RequiresContextualShaping;
+                    shapedText.text = localized.Value;
+                }
+                else
+                {
+                    target.text = localized.Value;
+                    target.isRightToLeftText = localized.Profile.WritingDirection == WritingDirection.RightToLeft;
+                }
             }
 
             private void SetLabel(Button button, LocalizedText localized)
@@ -416,6 +412,18 @@ namespace Weave.Product.Composition
                     ? TextAlignmentOptions.MidlineRight
                     : TextAlignmentOptions.MidlineLeft;
             }
+        }
+
+        private static void SetContentBounds(RectTransform content, bool rightToLeft)
+        {
+            content.anchorMin = rightToLeft
+                ? new Vector2(0.32f, 0.05f)
+                : new Vector2(0.06f, 0.05f);
+            content.anchorMax = rightToLeft
+                ? new Vector2(0.94f, 0.95f)
+                : new Vector2(0.68f, 0.95f);
+            content.offsetMin = Vector2.zero;
+            content.offsetMax = Vector2.zero;
         }
 
         private sealed class CallbackSubscription : IDisposable

@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using Weave.Kernel;
 using Weave.UI;
 
@@ -17,9 +19,10 @@ namespace Weave.Unity.UI
         Result<IUIScreenLease> Open(UIScreenRequest request, UIScreenScope scope);
     }
 
-    public sealed class UGUIScreenBackend : IUIScreenBackend
+    public sealed class UGUIScreenBackend : IUIScreenBackend, IDisposable
     {
         private readonly Dictionary<UIScreenKey, IUGUIScreenFactory> _factories;
+        private GameObject? _eventSystemRoot;
 
         public UGUIScreenBackend(IEnumerable<IUGUIScreenFactory> factories)
         {
@@ -84,7 +87,30 @@ namespace Weave.Unity.UI
                     UIRouterErrors.OpenFailed(request.Screen, "UGUI is unavailable outside the Unity runtime.")));
             }
 
+            EnsureEventSystem();
             return Task.FromResult(factory.Open(request, scope));
+        }
+
+        public void Dispose()
+        {
+            var root = Interlocked.Exchange(ref _eventSystemRoot, null);
+            if (root)
+            {
+                UnityEngine.Object.Destroy(root);
+            }
+        }
+
+        private void EnsureEventSystem()
+        {
+            if (EventSystem.current != null)
+            {
+                return;
+            }
+
+            var root = new GameObject("UGUI Input Event System");
+            root.AddComponent<EventSystem>();
+            root.AddComponent<InputSystemUIInputModule>();
+            _eventSystemRoot = root;
         }
     }
 

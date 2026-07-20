@@ -105,6 +105,11 @@ namespace Weave.Accessibility
         Task SaveAsync(UserAccessibilitySelection selection, CancellationToken cancellationToken = default);
     }
 
+    public interface IAccessibilityEventDispatcher
+    {
+        void Dispatch(Action notification);
+    }
+
     public interface IDurablePreferenceStore
     {
         IReadOnlyDictionary<string, string> ReadNamespace(string preferenceNamespace);

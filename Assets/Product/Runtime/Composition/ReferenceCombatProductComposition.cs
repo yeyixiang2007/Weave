@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Threading;
 using VContainer;
 using VContainer.Unity;
 using Weave.Accessibility;
@@ -12,6 +13,7 @@ using Weave.ReferenceCombat.UI;
 using Weave.Simulation;
 using Weave.UI;
 using Weave.Unity.Adapter;
+using Weave.Unity.Accessibility;
 using Weave.Unity.Bootstrap;
 using Weave.Unity.Input;
 using Weave.Unity.SceneFlow;
@@ -29,12 +31,9 @@ namespace Weave.Product.Composition
         {
             builder.RegisterInstance(CreateApplication());
             builder.RegisterInstance(CreateLocalization());
-            builder.RegisterInstance(new AccessibilityPolicy(
-                reduceMotion: true,
-                subtitlesEnabled: true,
-                subtitleSpeakerLabels: true,
-                ColorVisionMode.Standard,
-                VibrationPreference.Reduced));
+            var accessibility = CreateAccessibility();
+            builder.RegisterInstance(accessibility);
+            builder.RegisterInstance(accessibility.Current);
             builder.Register<IMainThreadDispatcher, MainThreadDispatcher>(Lifetime.Singleton);
             builder.Register<ISceneLoadBackend, UnityAdditiveSceneBackend>(Lifetime.Singleton);
             builder.Register<ReferenceCombatOverviewCommandGateway>(Lifetime.Singleton);
@@ -75,13 +74,17 @@ namespace Weave.Product.Composition
                 new LocaleTextProfile(
                     english,
                     WritingDirection.LeftToRight,
-                    new[] { new FontResourceId("Fonts/WeaveLatin") },
+                    new[] { new FontResourceId("Fonts/NotoSans") },
                     wrapping: TextWrappingPreference.Word,
                     expectedExpansion: 1.35f),
                 new LocaleTextProfile(
                     arabic,
                     WritingDirection.RightToLeft,
-                    new[] { new FontResourceId("Fonts/WeaveArabic") },
+                    new[]
+                    {
+                        new FontResourceId("Fonts/NotoSansArabic"),
+                        new FontResourceId("Fonts/NotoSans")
+                    },
                     new[] { english },
                     TextWrappingPreference.Word,
                     expectedExpansion: 1.55f,
@@ -109,6 +112,43 @@ namespace Weave.Product.Composition
             return new LocalizationSession(
                 new DictionaryLocalizationAdapter(english, profiles, entries),
                 english);
+        }
+
+        private static AccessibilityPolicyCoordinator CreateAccessibility()
+        {
+            var defaults = new AccessibilityDefaults(
+                reduceMotion: true,
+                subtitlesEnabled: true,
+                subtitleSpeakerLabels: true,
+                ColorVisionMode.Standard,
+                VibrationPreference.Reduced);
+            var coordinator = new AccessibilityPolicyCoordinator(
+                new DurableAccessibilityPreferenceStore(
+                    new PlayerPrefsPreferenceStore("weave.reference-combat")),
+                new FixedAccessibilityDefaults(defaults),
+                new SynchronizationContextAccessibilityEventDispatcher(
+                    SynchronizationContext.Current
+                    ?? throw new InvalidOperationException("Unity synchronization context is unavailable.")));
+            coordinator.RestoreAsync().GetAwaiter().GetResult();
+            return coordinator;
+        }
+
+        private sealed class FixedAccessibilityDefaults : IRemoteAccessibilityDefaults
+        {
+            private readonly AccessibilityDefaults _defaults;
+
+            public FixedAccessibilityDefaults(AccessibilityDefaults defaults)
+            {
+                _defaults = defaults ?? throw new ArgumentNullException(nameof(defaults));
+            }
+
+            public event Action? Changed
+            {
+                add { }
+                remove { }
+            }
+
+            public AccessibilityDefaults Read() => _defaults;
         }
     }
 }

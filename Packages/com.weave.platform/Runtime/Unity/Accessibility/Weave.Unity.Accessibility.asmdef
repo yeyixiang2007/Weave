@@ -1,0 +1,10 @@
+{
+  "name": "Weave.Unity.Accessibility",
+  "rootNamespace": "Weave.Unity.Accessibility",
+  "references": [
+    "Weave.Accessibility"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

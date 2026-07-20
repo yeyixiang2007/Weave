@@ -26,31 +26,65 @@ namespace Weave.Accessibility
     {
         private readonly IAccessibilityPreferenceStore _store;
         private readonly IRemoteAccessibilityDefaults _remoteDefaults;
+        private readonly IAccessibilityEventDispatcher _eventDispatcher;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
+        private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
+        private readonly object _stateGate = new object();
         private UserAccessibilitySelection _selection = new UserAccessibilitySelection();
         private AccessibilityPolicy? _current;
+        private Action<AccessibilityPolicy>? _changed;
+        private long _publication;
         private bool _disposed;
 
         public AccessibilityPolicyCoordinator(IAccessibilityPreferenceStore store, IRemoteAccessibilityDefaults remoteDefaults)
+            : this(store, remoteDefaults, InlineAccessibilityEventDispatcher.Instance) { }
+
+        public AccessibilityPolicyCoordinator(
+            IAccessibilityPreferenceStore store,
+            IRemoteAccessibilityDefaults remoteDefaults,
+            IAccessibilityEventDispatcher eventDispatcher)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
             _remoteDefaults = remoteDefaults ?? throw new ArgumentNullException(nameof(remoteDefaults));
+            _eventDispatcher = eventDispatcher ?? throw new ArgumentNullException(nameof(eventDispatcher));
             _remoteDefaults.Changed += HandleRemoteDefaultsChanged;
         }
 
-        public event Action<AccessibilityPolicy>? Changed;
-        public AccessibilityPolicy Current => _current ?? throw new InvalidOperationException("Accessibility preferences have not been restored.");
-        public UserAccessibilitySelection UserSelection => _selection;
+        public event Action<AccessibilityPolicy>? Changed
+        {
+            add { lock (_stateGate) _changed += value; }
+            remove { lock (_stateGate) _changed -= value; }
+        }
+
+        public AccessibilityPolicy Current
+        {
+            get
+            {
+                lock (_stateGate) return _current ?? throw new InvalidOperationException("Accessibility preferences have not been restored.");
+            }
+        }
+
+        public UserAccessibilitySelection UserSelection
+        {
+            get { lock (_stateGate) return _selection; }
+        }
 
         public async Task RestoreAsync(CancellationToken cancellationToken = default)
         {
             ThrowIfDisposed();
-            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+            await _gate.WaitAsync(linked.Token).ConfigureAwait(false);
             try
             {
-                _selection = await _store.LoadAsync(cancellationToken).ConfigureAwait(false)
+                var selection = await _store.LoadAsync(linked.Token).ConfigureAwait(false)
                     ?? throw new InvalidOperationException("The accessibility preference store returned no selection.");
-                Publish(AccessibilityPolicyResolver.Resolve(_remoteDefaults.Read(), _selection));
+                linked.Token.ThrowIfCancellationRequested();
+                lock (_stateGate)
+                {
+                    if (_disposed) return;
+                    _selection = selection;
+                }
+                Publish(AccessibilityPolicyResolver.Resolve(_remoteDefaults.Read(), selection));
             }
             finally
             {
@@ -62,12 +96,18 @@ namespace Weave.Accessibility
         {
             ThrowIfDisposed();
             if (selection == null) throw new ArgumentNullException(nameof(selection));
-            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+            await _gate.WaitAsync(linked.Token).ConfigureAwait(false);
             try
             {
-                await _store.SaveAsync(selection, cancellationToken).ConfigureAwait(false);
-                _selection = selection;
-                Publish(AccessibilityPolicyResolver.Resolve(_remoteDefaults.Read(), _selection));
+                await _store.SaveAsync(selection, linked.Token).ConfigureAwait(false);
+                linked.Token.ThrowIfCancellationRequested();
+                lock (_stateGate)
+                {
+                    if (_disposed) return;
+                    _selection = selection;
+                }
+                Publish(AccessibilityPolicyResolver.Resolve(_remoteDefaults.Read(), selection));
             }
             finally
             {
@@ -78,31 +118,63 @@ namespace Weave.Accessibility
         public void RefreshRemoteDefaults()
         {
             ThrowIfDisposed();
-            Publish(AccessibilityPolicyResolver.Resolve(_remoteDefaults.Read(), _selection));
+            UserAccessibilitySelection selection;
+            lock (_stateGate) selection = _selection;
+            Publish(AccessibilityPolicyResolver.Resolve(_remoteDefaults.Read(), selection));
         }
 
         public void Dispose()
         {
-            if (_disposed) return;
-            _disposed = true;
+            lock (_stateGate)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                _publication++;
+                _changed = null;
+            }
             _remoteDefaults.Changed -= HandleRemoteDefaultsChanged;
-            _gate.Dispose();
+            _lifetime.Cancel();
         }
 
         private void HandleRemoteDefaultsChanged()
         {
-            if (!_disposed) RefreshRemoteDefaults();
+            UserAccessibilitySelection selection;
+            lock (_stateGate)
+            {
+                if (_disposed) return;
+                selection = _selection;
+            }
+            Publish(AccessibilityPolicyResolver.Resolve(_remoteDefaults.Read(), selection));
         }
 
         private void Publish(AccessibilityPolicy policy)
         {
-            _current = policy;
-            Changed?.Invoke(policy);
+            long publication;
+            lock (_stateGate)
+            {
+                if (_disposed) return;
+                _current = policy;
+                publication = ++_publication;
+            }
+
+            _eventDispatcher.Dispatch(() => Notify(policy, publication));
+        }
+
+        private void Notify(AccessibilityPolicy policy, long publication)
+        {
+            lock (_stateGate)
+            {
+                if (_disposed || publication != _publication) return;
+                _changed?.Invoke(policy);
+            }
         }
 
         private void ThrowIfDisposed()
         {
-            if (_disposed) throw new ObjectDisposedException(nameof(AccessibilityPolicyCoordinator));
+            lock (_stateGate)
+            {
+                if (_disposed) throw new ObjectDisposedException(nameof(AccessibilityPolicyCoordinator));
+            }
         }
     }
 
