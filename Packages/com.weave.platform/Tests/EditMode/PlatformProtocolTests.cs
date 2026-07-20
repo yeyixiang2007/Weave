@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using NUnit.Framework;
 using Weave.Contracts;
 using Weave.Kernel;
@@ -64,6 +65,24 @@ namespace Weave.Tests
         {
             Assert.That(typeof(EntityId).GetMethods().Where(method => method.Name == "op_Implicit"), Is.Empty);
             Assert.That(typeof(ContentId).GetMethods().Where(method => method.Name == "op_Implicit"), Is.Empty);
+        }
+
+        [Test]
+        public void FailureExceptionAndCancellationRemainDistinct()
+        {
+            var error = new Error("profile.rejected", ErrorCategory.Validation, "Profile rejected.", true);
+            var result = Result.Failure(error);
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+
+            var programmingError = Assert.Throws<ArgumentException>(() => new ContentId(" "));
+            var cancelled = Assert.Throws<OperationCanceledException>(
+                () => cancellation.Token.ThrowIfCancellationRequested());
+
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error, Is.EqualTo(error));
+            Assert.That(programmingError, Is.Not.Null);
+            Assert.That(cancelled!.CancellationToken, Is.EqualTo(cancellation.Token));
         }
 
         private static LogEntry CreateLogEntry(string eventId)
