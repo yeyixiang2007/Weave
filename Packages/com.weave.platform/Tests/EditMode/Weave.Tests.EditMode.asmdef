@@ -7,7 +7,9 @@
     "Weave.GameData",
     "Weave.Kernel",
     "Weave.Messaging",
-    "Weave.Modules"
+    "Weave.Modules",
+    "Weave.Replay",
+    "Weave.Simulation"
   ],
   "includePlatforms": [
     "Editor"

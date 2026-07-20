@@ -15,9 +15,12 @@
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Messaging\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Application\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\GameData\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Replay\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Simulation\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Tests\EditMode\**\*.cs" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="MessagePack" Version="2.5.198" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="NUnit" Version="3.13.3" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />

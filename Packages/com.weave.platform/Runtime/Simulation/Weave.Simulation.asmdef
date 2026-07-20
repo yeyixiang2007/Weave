@@ -1,0 +1,11 @@
+{
+  "name": "Weave.Simulation",
+  "rootNamespace": "Weave.Simulation",
+  "references": [
+    "Weave.Contracts",
+    "Weave.Kernel"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}
