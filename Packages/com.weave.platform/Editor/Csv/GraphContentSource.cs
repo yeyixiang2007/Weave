@@ -30,7 +30,10 @@ namespace Weave.Editor.Csv
             Source = string.IsNullOrWhiteSpace(source)
                 ? throw new ArgumentException("Graph source name is required.", nameof(source))
                 : source;
-            _content = content ?? throw new ArgumentNullException(nameof(content));
+            content = content ?? throw new ArgumentNullException(nameof(content));
+            _content = content.Length > 0 && content[0] == '\uFEFF'
+                ? content.Substring(1)
+                : content;
         }
 
         public string Source { get; }
@@ -200,10 +203,10 @@ namespace Weave.Editor.Csv
 
             public void SetAcyclic(bool value)
             {
-                if (_hasGraphRecord && _requiresAcyclic != value)
+                if (_hasGraphRecord)
                 {
                     throw new ContentSourceReadException(Source,
-                        "Graph acyclic policy is declared inconsistently.");
+                        "Graph metadata is declared more than once.");
                 }
 
                 _requiresAcyclic = value;
