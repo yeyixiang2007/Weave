@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Weave.Application;
@@ -172,6 +173,34 @@ namespace Weave.ReferenceCombat.Tests
             host.AdvanceFrame(TimeSpan.FromMilliseconds(100));
 
             Assert.That(ruleSet.SynchronizedRuntimeNotes, Is.EqualTo(new[] { "content.ready" }));
+        }
+
+        [Test]
+        public void CapturedCombatantRejectsBackgroundMutation()
+        {
+            var host = ReferenceCombatSimulationTestKit.CreateHost();
+            host.Start();
+            var combatant = host.State.Combatants[new EntityId(20)];
+            var originalHealth = combatant.Health;
+            var setter = typeof(CombatantState)
+                .GetProperty(nameof(CombatantState.Health))!
+                .GetSetMethod(true)!;
+
+            var failure = Task.Run(() =>
+            {
+                try
+                {
+                    setter.Invoke(combatant, new object[] { 0 });
+                    return null;
+                }
+                catch (TargetInvocationException exception)
+                {
+                    return exception.InnerException;
+                }
+            }).GetAwaiter().GetResult();
+
+            Assert.That(failure, Is.TypeOf<InvalidOperationException>());
+            Assert.That(combatant.Health, Is.EqualTo(originalHealth));
         }
 
         [Test]
