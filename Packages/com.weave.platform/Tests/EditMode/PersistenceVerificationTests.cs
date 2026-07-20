@@ -64,6 +64,20 @@ namespace Weave.Platform.Tests
         }
 
         [Test]
+        public void LegacyAotFixtureMigratesAndPreservesSourceBytes()
+        {
+            var fixture = FromHex(File.ReadAllText(FindFixture("save-legacy.fixture")).Trim());
+            Directory.CreateDirectory(_directory);
+            File.WriteAllBytes(Path.Combine(_directory, "profile.save"), fixture);
+            var migrations = new SaveMigrationRegistry();
+            migrations.Register(new IdentityMigration());
+            var store = new LocalFileSaveStore<string>(_directory, "current", new TextCodec(), new Sha256ContentIntegrityValidator(), migrations);
+
+            Assert.That(store.LoadAsync("profile").GetAwaiter().GetResult(), Is.EqualTo("before"));
+            Assert.That(File.ReadAllBytes(Path.Combine(_directory, "profile.save.pre-migration")), Is.EqualTo(fixture));
+        }
+
+        [Test]
         public void CorruptCommittedEnvelopeRecoversPreviousSave()
         {
             var store = CreateStore("current");
@@ -98,6 +112,15 @@ namespace Weave.Platform.Tests
         private LocalFileSaveStore<string> CreateStore(string schema) => new LocalFileSaveStore<string>(_directory, schema, new TextCodec(), new Sha256ContentIntegrityValidator(), new SaveMigrationRegistry());
 
         private static string ToHex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-", string.Empty).ToLowerInvariant();
+
+        private static byte[] FromHex(string value)
+        {
+            if (value.Length % 2 != 0) throw new InvalidDataException("Hex fixture length is invalid.");
+            var bytes = new byte[value.Length / 2];
+            for (var index = 0; index < bytes.Length; index++)
+                bytes[index] = Convert.ToByte(value.Substring(index * 2, 2), 16);
+            return bytes;
+        }
 
         private static string FindFixture(string name)
         {

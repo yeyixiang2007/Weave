@@ -51,5 +51,19 @@ namespace Weave.Tests
             Assert.That(diagnostics.IsWithinBudget, Is.True);
             Assert.That(diagnostics.ActiveHandles, Is.Zero);
         }
+
+        [Test]
+        public async System.Threading.Tasks.Task LeakDiagnosticsTrackOutstandingContentHandles()
+        {
+            var provider = new MemoryAssetProvider();
+            var id = new ContentId("leak.fixture");
+            provider.Register(id, "value");
+
+            var loaded = await provider.LoadAsync<string>(id);
+
+            Assert.That(provider.GetDiagnostics().LeakedContentIds, Does.Contain(id));
+            loaded.Value.Dispose();
+            Assert.That(provider.GetDiagnostics().LeakedContentIds, Is.Empty);
+        }
     }
 }
