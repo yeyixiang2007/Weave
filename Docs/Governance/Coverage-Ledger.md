@@ -4,7 +4,7 @@
 
 The deterministic rules closure provides a pure C# reference combat path through Application commands, immutable GameData, a narrow Simulation host, product-owned status effects, snapshots, MessagePack replay, and Headless verification.
 
-Authoring, content compilation, persistence, resources, networking, and a general-purpose Simulation framework remain outside this delivery. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
+Persistence, resources, networking, and a general-purpose Simulation framework remain outside this delivery. Authoring and content compilation are covered by the GameData content closure evidence below. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
 
 ## Change Evidence
 
@@ -23,6 +23,12 @@ Authoring, content compilation, persistence, resources, networking, and a genera
 | `ae6e413` | Captured aggregate state rejects background mutation | `ReferenceCombatVerificationTests.CapturedCombatantRejectsBackgroundMutation` |
 | `896a9e2` | Application programming failures remain exceptions | `ApplicationVerificationTests.UnexpectedCommandHandlerFailureRemainsAnException` |
 | `7913141` | Failing Seeds are minimized and persisted by the Headless TestKit | `ReferenceCombatVerificationTests.SeedExplorerMinimizesAndSavesFailureFixture` |
+| `3a6538e` | Immutable GameData loading, manifest compatibility, and explicit AOT definition codec | `ContentPipelineTests.BinaryCodecIsDeterministicAndRoundTripsStructuredAndGraphDefinitions` |
+| `98fc249` | UTF-8 CSV validation, dedicated graph compilation, references, ranges, probabilities, cycles, and wire-key compatibility | `ContentCompilerTests`; `ContentPipelineTests` |
+| `ac7e79e` | Deterministic artifacts, manifest hashes, path safety, and recoverable atomic publishing | `ContentPipelineTests` |
+| `cabcb66` | Manifest Definition artifact length and hash verification before registry creation | `ContentPipelineTests.ManifestHashAndLengthAreVerifiedBeforeRuntimeRegistryCreation` |
+| `78e95b0` | Dedicated graph source file parser with strict UTF-8 and structured records | `ContentPipelineTests.FileAuthoringSourcesCompileIntoDefinitionsAndManifest` |
+| `7e5afdc` | File authoring fixtures, graph artifact determinism, and Unity binding artifact/hash stability after asset moves | `ContentPipelineTests`; `UnityAssetBindingTests` |
 
 ## Fixed Demonstration
 
@@ -59,6 +65,9 @@ Authoring, content compilation, persistence, resources, networking, and a genera
 | Simulation scenario | Pass | `FrameDeltaPartitionDoesNotChangeCanonicalOutcome`; `RuntimeHandlerFailureDoesNotRollbackOrRedeliverCommittedEvents` |
 | Headless and Seed Explorer | Pass | `FixedEvidenceCarriesPinnedVersionsSeedCommandAndContent`; `SavedRecursiveSeedReproducesBudgetRejection`; `SeedExplorerMinimizesAndSavesFailureFixture` |
 | Replay | Pass | `GoldenReplayFixtureLoadsFromDiskAndReachesRecordedHash`; `ArchivedReplayVersionIsRejected` |
+| Content authoring and compilation | Pass | `ContentPipelineTests.FileAuthoringSourcesCompileIntoDefinitionsAndManifest`; `ContentCompilerTests` |
+| Content serialization and publishing | Pass | Golden fixtures, artifact ordering, manifest integrity, physical publish, interruption recovery |
+| Unity Asset Binding | Pass | `UnityAssetBindingTests` compares binding bytes and Manifest hashes before and after GUID-preserving asset move |
 
 ## Quality Coverage
 
@@ -80,6 +89,11 @@ Authoring, content compilation, persistence, resources, networking, and a genera
 | QS-40 | Pass | Startup diagnostics remain bounded and versioned | `TestCompositionTests.RejectedProfileProducesBufferedStartupDiagnostics` | Independent Verifier |
 | QS-41 | Pass | Shared sources compile under the declared Headless and Unity language baseline | Headless and Unity verification baseline | Independent Verifier |
 | QS-42 | Pass | Aggregate writes are owner-thread only and background results enter at a synchronization point | `CapturedCombatantRejectsBackgroundMutation`; `BackgroundResultAppearsOnlyAtSynchronizationPoint` | Independent Verifier |
+| QS-05 | Pass | UTF-8 CSV and dedicated graph source files compile through validation into stable definitions | `ContentPipelineTests.FileAuthoringSourcesCompileIntoDefinitionsAndManifest`; malformed source tests | Independent Verifier |
+| QS-06 | Pass | References, ranges, probabilities, graph topology, and wire-key compatibility reject invalid content before artifacts | `ContentCompilerTests`; graph and schema fixture tests | Independent Verifier |
+| QS-07 | Pass | Manifest compatibility, artifact length, and SHA-256 are verified before runtime registry construction | `ContentPipelineTests.ManifestHashAndLengthAreVerifiedBeforeRuntimeRegistryCreation` | Independent Verifier |
+| QS-30 | Pass | MessagePack and Manifest bytes remain stable under source row, column, graph node, and edge reordering | Content pipeline determinism tests and golden fixtures | Independent Verifier |
+| QS-31 | Pass | Invalid content and interrupted publishing do not expose a partial release | Invalid build, physical publish, and recovery tests | Independent Verifier |
 
 ## Decision Conformance
 
@@ -104,3 +118,9 @@ Authoring, content compilation, persistence, resources, networking, and a genera
 Snapshots capture immutable authoritative product state and its hash. This delivery does not claim resumable rollback from a snapshot because command receipt state, scheduler contents, and random stream state are not restored by `SnapshotStore`.
 
 The base determinism contract is scoped to the declared Headless and Unity compatibility matrix. It does not claim lockstep networking, cross-architecture floating-point equivalence, or Unity Physics determinism.
+
+## Content Closure Verification
+
+The content closure was independently rechecked after implementation by `coverage_audit` and `advanced_phases`. The verifier actions were source-file parsing, CSV row and column reordering, graph node and edge reordering, malformed references and cycles, wire-key reuse, invalid UTF-8, corrupted and trailing MessagePack, artifact path traversal, duplicate bindings, physical publishing, interruption recovery, and GUID-preserving Unity asset moves.
+
+The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore` and `./Tools/Verify-ImplementationNaming.ps1`. Unity EditMode evidence is stored in `Temp/WeaveEditModeResults-current.xml`; golden content evidence is stored under `Packages/com.weave.platform/Tests/Fixtures/GameData/`. Both verifiers reported Pass against the current committed content closure.

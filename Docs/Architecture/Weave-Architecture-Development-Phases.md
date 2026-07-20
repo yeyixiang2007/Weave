@@ -96,7 +96,9 @@
 | QS-05/06/07/30/31 GameData 内容闭环 | `3a6538e`, `98fc249`, `ac7e79e` | `dotnet test Tools\Weave.Headless.Tests\Weave.Headless.Tests.csproj --configuration Release` | `Packages/com.weave.platform/Tests/Fixtures/GameData/`；Headless 全部通过 | foundation_phases、advanced_phases | Pass |
 | UTF-8 CSV、图拓扑、引用、范围、概率和字段号兼容 | `98fc249`, `d8456d7` | Headless 内容管线测试；Unity EditMode 测试 | CSV 引号/换行、坏编码、缺失节点、环、Golden Schema Fixture | foundation_phases | Pass |
 | 确定性 MessagePack、Manifest 与原子发布 | `ac7e79e`, `d8456d7` | Headless 内容管线测试 | `content-bundle.msgpack`、`content-manifest.json`、发布恢复测试 | advanced_phases | Pass |
-| Unity GUID 移动稳定性和导出拒绝路径 | `d8456d7` | Unity BatchMode EditMode | `Temp/WeaveEditModeResults-verified.xml`，全部测试通过 | foundation_phases | Pass |
+| Manifest 产物长度与 Hash 在运行时加载前校验 | `cabcb66` | Headless 内容管线测试 | 损坏 Definition 在 Registry 构造前拒绝 | advanced_phases | Pass |
+| Graph 文档到最终产物的确定性 | `7e5afdc` | Headless 内容管线测试 | 节点/边重排后的 Definition 与 Manifest 字节一致 | foundation_phases | Pass |
+| Unity GUID 移动稳定性和导出拒绝路径 | `d8456d7`, `7e5afdc` | Unity BatchMode EditMode | `Temp/WeaveEditModeResults-current.xml`，全部测试通过；绑定 JSON 与 Manifest Hash 一致 | foundation_phases | Pass |
 | 实现命名无计划编号门禁 | `d8456d7` | `./Tools/Verify-ImplementationNaming.ps1` | 命名扫描通过 | coverage_audit | Pass |
 
 `Deferred` 必须包含负责人、原因、触发阈值和目标阶段；不得用 Deferred 隐藏本阶段必须项。
