@@ -31,8 +31,10 @@ namespace Weave.Platform.Tests
             var payload = Encoding.UTF8.GetBytes("golden");
             var validator = new Sha256ContentIntegrityValidator();
             var encoded = SaveEnvelopeCodec.Encode(new SaveEnvelope("current", payload, validator.Compute(payload)));
-            var expected = "current\nunspecified\n1970-01-01T00:00:00.0000000+00:00\ndd56de4137951d9c92681b03416ec15f886b4482a27e3a517d32f085244cbe5d\nZ29sZGVu";
-            Assert.That(Encoding.UTF8.GetString(encoded), Is.EqualTo(expected));
+            var fixturePath = FindFixture("save-golden.fixture");
+            var expected = File.ReadAllText(fixturePath).Trim();
+            Assert.That(ToHex(encoded), Is.EqualTo(expected), "AOT save bytes changed.");
+            Assert.That(SaveEnvelopeCodec.Decode(encoded).Payload, Is.EqualTo(payload));
         }
 
         [Test]
@@ -94,6 +96,20 @@ namespace Weave.Platform.Tests
         }
 
         private LocalFileSaveStore<string> CreateStore(string schema) => new LocalFileSaveStore<string>(_directory, schema, new TextCodec(), new Sha256ContentIntegrityValidator(), new SaveMigrationRegistry());
+
+        private static string ToHex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-", string.Empty).ToLowerInvariant();
+
+        private static string FindFixture(string name)
+        {
+            var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+            while (directory != null)
+            {
+                var candidate = Path.Combine(directory.FullName, "Packages", "com.weave.platform", "Tests", "Fixtures", name);
+                if (File.Exists(candidate)) return candidate;
+                directory = directory.Parent;
+            }
+            throw new FileNotFoundException("Persistence fixture was not found.", name);
+        }
 
         private sealed class TextCodec : ISaveCodec<string>
         {

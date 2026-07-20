@@ -31,7 +31,7 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | `7e5afdc` | File authoring fixtures, graph artifact determinism, and Unity binding artifact/hash stability after asset moves | `ContentPipelineTests`; `UnityAssetBindingTests` |
 | `1d4e2f7` | Graph source metadata uniqueness and UTF-8 BOM handling | `ContentPipelineTests.GraphSourceAcceptsUtfEightBomAndRejectsRepeatedMetadata` |
 | `56d07a0` | Physical filesystem interruption restores the previous release | `ContentPipelineTests.PhysicalPublishFailureRestoresPreviousRelease` |
-| Working tree | Recoverable local saves, resource provider contracts, layered settings, and content integrity checks | Headless contract suite and golden save fixture |
+| Persistence and resource security contracts | Recoverable local saves, resource provider contracts, layered settings, and content integrity checks | Headless contract suite and AOT save golden fixture |
 
 ## Fixed Demonstration
 
@@ -138,4 +138,4 @@ The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Head
 
 ## Current Delivery Evidence
 
-`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 133 tests. Fault injection covers half-written saves, migration exceptions, cancelled loads including a late-cancelled successful adapter response, repeated release, cache over-budget eviction, corrupted hashes, and invalid signatures verified before Settings decode. Unity 2022.3 batch compilation completed without C# errors; the test runner did not emit a result XML in this invocation. Remaining integration risk is Unity Addressables runtime wiring and scene lifetime ownership, intentionally deferred to the Unity runtime bootstrap.
+`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 133 tests. Fault injection covers half-written saves, migration exceptions, cancelled loads including a late-cancelled successful adapter response, repeated release, cache over-budget eviction, corrupted hashes, and invalid signatures verified before Settings decode. The default local save envelope and golden fixture use an explicit AOT MessagePack formatter. Unity 2022.3 batch compilation completed without C# errors; the test runner did not emit a result XML in this invocation. Remaining integration risk is Unity Addressables runtime wiring and scene lifetime ownership, intentionally deferred to the Unity runtime bootstrap.

@@ -2,7 +2,6 @@
 
 using System;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -125,26 +124,8 @@ namespace Weave.Platform.Persistence
 
     public static class SaveEnvelopeCodec
     {
-        public static byte[] Encode(SaveEnvelope envelope)
-        {
-            var header = envelope.Schema + "\n" + envelope.ReleaseId + "\n" + envelope.CreatedUtc.ToString("O") + "\n" + envelope.Integrity + "\n";
-            return Encoding.UTF8.GetBytes(header + Convert.ToBase64String(envelope.Payload));
-        }
+        public static byte[] Encode(SaveEnvelope envelope) => SaveEnvelopeAotCodec.Encode(envelope);
 
-        public static SaveEnvelope Decode(ReadOnlySpan<byte> bytes)
-        {
-            var text = Encoding.UTF8.GetString(bytes.ToArray());
-            var first = text.IndexOf('\n');
-            var second = first < 0 ? -1 : text.IndexOf('\n', first + 1);
-            var third = second < 0 ? -1 : text.IndexOf('\n', second + 1);
-            var fourth = third < 0 ? -1 : text.IndexOf('\n', third + 1);
-            if (first <= 0 || second <= first || third <= second || fourth <= third) throw new SaveIntegrityException("Save envelope is malformed.");
-            try
-            {
-                var created = DateTimeOffset.Parse(text.Substring(second + 1, third - second - 1), null, System.Globalization.DateTimeStyles.RoundtripKind);
-                return new SaveEnvelope(text.Substring(0, first), text.Substring(first + 1, second - first - 1), created, Convert.FromBase64String(text.Substring(fourth + 1)), text.Substring(third + 1, fourth - third - 1));
-            }
-            catch (Exception exception) { throw new SaveIntegrityException("Save envelope is malformed: " + exception.Message); }
-        }
+        public static SaveEnvelope Decode(ReadOnlySpan<byte> bytes) => SaveEnvelopeAotCodec.Decode(bytes.ToArray());
     }
 }

@@ -37,9 +37,17 @@ namespace Weave.Serialization
         {
             var json = new UTF8Encoding(false, true).GetString(bytes.ToArray());
             var root = Newtonsoft.Json.Linq.JObject.Parse(json, new Newtonsoft.Json.Linq.JsonLoadSettings { DuplicatePropertyNameHandling = Newtonsoft.Json.Linq.DuplicatePropertyNameHandling.Error });
+            foreach (var property in root.Properties())
+                if (!string.Equals(property.Name, "schema", StringComparison.Ordinal) && !string.Equals(property.Name, "values", StringComparison.Ordinal))
+                    throw new JsonException("Unknown settings property: " + property.Name);
             var schema = (string?)root["schema"] ?? throw new JsonException("Settings schema is required.");
             var values = root["values"] as Newtonsoft.Json.Linq.JObject ?? throw new JsonException("Settings values are required.");
-            var map = values.Properties().ToDictionary(property => property.Name, property => (string?)property.Value ?? string.Empty, StringComparer.Ordinal);
+            var map = values.Properties().ToDictionary(
+                property => property.Name,
+                property => property.Value.Type == Newtonsoft.Json.Linq.JTokenType.String
+                    ? property.Value.ToObject<string>()!
+                    : throw new JsonException("Setting values must be strings."),
+                StringComparer.Ordinal);
             return new SettingsSnapshot(schema, map);
         }
 
@@ -70,6 +78,7 @@ namespace Weave.Serialization
 
         public static bool VerifySignature(ReadOnlySpan<byte> content, ReadOnlySpan<byte> signature, ReadOnlySpan<byte> key)
         {
+            if (key.Length == 0) return false;
             using (var hmac = new System.Security.Cryptography.HMACSHA256(key.ToArray()))
             {
                 var actual = hmac.ComputeHash(content.ToArray());

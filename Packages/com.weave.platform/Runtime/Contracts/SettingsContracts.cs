@@ -32,7 +32,13 @@ namespace Weave.Contracts
         {
             Schema = string.IsNullOrWhiteSpace(schema) ? throw new ArgumentException("Settings schema is required.", nameof(schema)) : schema;
             if (values == null) throw new ArgumentNullException(nameof(values));
-            _values = new Dictionary<string, string>(values, StringComparer.Ordinal);
+            var copy = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var value in values)
+            {
+                if (string.IsNullOrWhiteSpace(value.Key)) throw new ArgumentException("Setting key is required.", nameof(values));
+                copy.Add(value.Key, value.Value ?? throw new ArgumentException("Setting value is required.", nameof(values)));
+            }
+            _values = copy;
         }
 
         public string Schema { get; }
@@ -60,7 +66,16 @@ namespace Weave.Contracts
         public SettingsMigrationChain(IEnumerable<ISettingsMigration> migrations)
         {
             if (migrations == null) throw new ArgumentNullException(nameof(migrations));
-            _migrations = migrations.ToDictionary(migration => migration.SourceSchema, StringComparer.Ordinal);
+            var map = new Dictionary<string, ISettingsMigration>(StringComparer.Ordinal);
+            foreach (var migration in migrations)
+            {
+                if (migration == null) throw new ArgumentException("Settings migration is required.", nameof(migrations));
+                if (string.IsNullOrWhiteSpace(migration.SourceSchema) || string.IsNullOrWhiteSpace(migration.TargetSchema))
+                    throw new ArgumentException("Settings migration schemas are required.", nameof(migrations));
+                if (!map.TryAdd(migration.SourceSchema, migration))
+                    throw new ArgumentException("Settings migration source schemas must be unique.", nameof(migrations));
+            }
+            _migrations = map;
         }
 
         public SettingsSnapshot Migrate(SettingsSnapshot source, string targetSchema)

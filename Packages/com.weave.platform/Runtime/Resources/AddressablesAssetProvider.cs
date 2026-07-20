@@ -194,8 +194,8 @@ namespace Weave.Resources
 
         private void Release(AddressablesAssetLease lease)
         {
-            lease.Dispose();
-            Interlocked.Decrement(ref _activeHandles);
+            try { lease.Dispose(); }
+            finally { Interlocked.Decrement(ref _activeHandles); }
         }
     }
 }
