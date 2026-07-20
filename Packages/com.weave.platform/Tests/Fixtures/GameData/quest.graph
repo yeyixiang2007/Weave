@@ -1,0 +1,5 @@
+Record|ContentId|GraphType|NodeId|TargetNodeId|EdgeKind|ValueKey|Value|RequiresAcyclic
+graph|graphs.quest|quest||||||true
+node|graphs.quest|quest|start|||label|Start|
+node|graphs.quest|quest|reward|||label|Reward|
+edge|graphs.quest|quest|start|reward|next|||

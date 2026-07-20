@@ -1,12 +1,16 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using Weave.Contracts;
+using Weave.Editor.Build;
+using Weave.Editor.Core;
 using Weave.Editor.UnityContent;
+using Weave.GameData;
 
 namespace Weave.Tests
 {
@@ -40,10 +44,12 @@ namespace Weave.Tests
             Assert.That(UnityAssetBindingCatalogValidator.TryResolve(
                 catalog, new ContentId("visual.hero"), out var beforeMove), Is.True);
             var beforeExport = UnityAssetBindingExporter.Export(catalog);
+            var beforeBuild = Build(beforeExport);
             Assert.That(AssetDatabase.MoveAsset(originalPath, movedPath), Is.Empty);
             Assert.That(UnityAssetBindingCatalogValidator.TryResolve(
                 catalog, new ContentId("visual.hero"), out var afterMove), Is.True);
             var afterExport = UnityAssetBindingExporter.Export(catalog);
+            var afterBuild = Build(afterExport);
 
             Assert.That(beforeMove.ContentId, Is.EqualTo(new ContentId("visual.hero")));
             Assert.That(afterMove.ContentId, Is.EqualTo(beforeMove.ContentId));
@@ -53,6 +59,12 @@ namespace Weave.Tests
             Assert.That(afterMove.CurrentAssetPath, Is.EqualTo(movedPath));
             Assert.That(afterExport.Single().ContentId, Is.EqualTo(beforeExport.Single().ContentId));
             Assert.That(afterExport.Single().AssetGuid, Is.EqualTo(beforeExport.Single().AssetGuid));
+            Assert.That(ArtifactBytes(afterBuild, "asset-bindings.json"),
+                Is.EqualTo(ArtifactBytes(beforeBuild, "asset-bindings.json")));
+            Assert.That(ArtifactBytes(afterBuild, "content-manifest.json"),
+                Is.EqualTo(ArtifactBytes(beforeBuild, "content-manifest.json")));
+            Assert.That(afterBuild.Manifest.Entries.Select(item => item.Hash),
+                Is.EqualTo(beforeBuild.Manifest.Entries.Select(item => item.Hash)));
         }
 
         [Test]
@@ -115,6 +127,31 @@ namespace Weave.Tests
             catalog.ReplaceBindings(bindings);
             return catalog;
         }
+
+        private static ContentArtifactBuildResult Build(IEnumerable<AssetBindingRecord> bindings)
+        {
+            return new ContentArtifactBuilder().Build(new ContentArtifactBuildRequest(
+                new ContentCompilationResult(
+                    Array.Empty<CompiledContentRecord>(),
+                    Array.Empty<ContentDependency>(),
+                    Array.Empty<ContentDiagnostic>()),
+                new GraphCompilationResult(
+                    Array.Empty<CompiledGraphRecord>(),
+                    Array.Empty<ContentDiagnostic>()),
+                bindings,
+                new ContentManifestVersion("manifest-current"),
+                new GameDataVersion("content-current"),
+                new GameDataSchemaVersion("schema-current"),
+                new ContentCompatibility(
+                    new CompatibilityVersion(1, 0, 0),
+                    new CompatibilityRange(
+                        new CompatibilityVersion(1, 0, 0),
+                        new CompatibilityVersion(2, 0, 0)),
+                    new GameDataSchemaVersion("schema-current"))));
+        }
+
+        private static byte[] ArtifactBytes(ContentArtifactBuildResult build, string path) =>
+            build.Artifacts.Single(item => item.RelativePath == path).Bytes;
 
     }
 }

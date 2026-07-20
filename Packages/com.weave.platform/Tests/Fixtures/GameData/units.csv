@@ -1,0 +1,3 @@
+ContentId,Schema,health,role
+units.archer,unit,18,ranged
+units.mage,unit,12,caster

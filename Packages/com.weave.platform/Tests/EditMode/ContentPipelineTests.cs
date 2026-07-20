@@ -140,6 +140,42 @@ namespace Weave.Tests
         }
 
         [Test]
+        public void GraphDocumentOrderDoesNotChangePublishedArtifacts()
+        {
+            var compiler = new ContentGraphCompiler();
+            var forward = compiler.Compile(new[]
+            {
+                Graph("graphs.quest", false,
+                    new[] { Node("start"), Node("reward") },
+                    new[] { new ContentGraphEdge("start", "reward", "next") })
+            });
+            var reverse = compiler.Compile(new[]
+            {
+                Graph("graphs.quest", false,
+                    new[] { Node("reward"), Node("start") },
+                    new[] { new ContentGraphEdge("start", "reward", "next") })
+            });
+
+            var forwardBuild = new ContentArtifactBuilder().Build(BuildRequest(
+                new ContentCompilationResult(
+                    Array.Empty<CompiledContentRecord>(),
+                    Array.Empty<ContentDependency>(),
+                    Array.Empty<ContentDiagnostic>()),
+                graphs: forward));
+            var reverseBuild = new ContentArtifactBuilder().Build(BuildRequest(
+                new ContentCompilationResult(
+                    Array.Empty<CompiledContentRecord>(),
+                    Array.Empty<ContentDependency>(),
+                    Array.Empty<ContentDiagnostic>()),
+                graphs: reverse));
+
+            Assert.That(ArtifactBytes(forwardBuild, "definitions.msgpack"),
+                Is.EqualTo(ArtifactBytes(reverseBuild, "definitions.msgpack")));
+            Assert.That(ArtifactBytes(forwardBuild, "content-manifest.json"),
+                Is.EqualTo(ArtifactBytes(reverseBuild, "content-manifest.json")));
+        }
+
+        [Test]
         public void BinaryCodecIsDeterministicAndRoundTripsStructuredAndGraphDefinitions()
         {
             var codec = new GameDataBinaryCodec();
@@ -230,6 +266,34 @@ namespace Weave.Tests
         }
 
         [Test]
+        public void FileAuthoringSourcesCompileIntoDefinitionsAndManifest()
+        {
+            var schema = new ContentSchemaContract("fixture", new[]
+            {
+                new ContentTypeSchema("unit", new[]
+                {
+                    new ContentFieldSchema("health", 0, ContentFieldKind.Integer, true, 1, 999),
+                    new ContentFieldSchema("role", 1, ContentFieldKind.Text, true)
+                })
+            });
+            var content = new ContentCompiler().Compile(new ContentCompilationRequest(
+                schema,
+                new[] { CsvContentSource.FromFile(FixturePath("units.csv")) }));
+            var graphDocuments = GraphContentSource.FromFile(FixturePath("quest.graph")).ReadGraphs();
+            var graphs = new ContentGraphCompiler().Compile(graphDocuments);
+            var build = new ContentArtifactBuilder().Build(BuildRequest(content, graphs: graphs));
+            var definitions = new GameDataBinaryCodec().Load(ArtifactBytes(build, "definitions.msgpack"));
+
+            Assert.That(content.Succeeded, Is.True);
+            Assert.That(graphs.Succeeded, Is.True);
+            Assert.That(definitions.IsSuccess, Is.True);
+            Assert.That(definitions.Value.Definitions.Select(item => item.Id.Value),
+                Is.EqualTo(new[] { "graphs.quest", "units.archer", "units.mage" }));
+            Assert.That(build.Manifest.Entries.Select(item => item.Location),
+                Does.Contain("definitions.msgpack"));
+        }
+
+        [Test]
         public void GoldenBinaryFixtureMatchesExplicitCodec()
         {
             Assert.That(new GameDataBinaryCodec().Encode(Bundle(Structured(), GraphDefinition())),
@@ -289,6 +353,41 @@ namespace Weave.Tests
         }
 
         [Test]
+        public void ManifestHashAndLengthAreVerifiedBeforeRuntimeRegistryCreation()
+        {
+            var build = Build();
+            var definitions = ArtifactBytes(build, "definitions.msgpack");
+            var schema = new Schema(
+                new ContentId("schemas.current"),
+                new GameDataSchemaVersion("schema-current"),
+                SchemaCompatibilityPolicy.Exact,
+                Array.Empty<SchemaField>());
+            var codec = new GameDataBinaryCodec();
+            var valid = LoadedContent.Create(
+                build.Manifest,
+                schema,
+                definitions,
+                codec,
+                new CompatibilityVersion(1, 0, 0),
+                new CompatibilityVersion(1, 0, 0),
+                new GameDataSchemaVersion("schema-current"));
+            var corrupted = (byte[])definitions.Clone();
+            corrupted[0] ^= 0x01;
+            var invalid = LoadedContent.Create(
+                build.Manifest,
+                schema,
+                corrupted,
+                codec,
+                new CompatibilityVersion(1, 0, 0),
+                new CompatibilityVersion(1, 0, 0),
+                new GameDataSchemaVersion("schema-current"));
+
+            Assert.That(valid.IsSuccess, Is.True);
+            Assert.That(invalid.IsSuccess, Is.False);
+            Assert.That(invalid.Error.Code, Is.EqualTo(GameDataErrors.BinaryInvalidCode));
+        }
+
+        [Test]
         public void ContentArtifactDoesNotExposeMutableStorage()
         {
             var source = new byte[] { 1, 2, 3 };
@@ -335,7 +434,7 @@ namespace Weave.Tests
 
             Assert.Throws<IOException>(() => publisher.Publish(Build(), "release"));
             Assert.That(storage.Directories, Does.Contain("release"));
-            Assert.That(storage.Directories.Any(path => path.Contains(".staging.") || path.Contains(".backup.")), Is.False);
+            Assert.That(storage.Directories.Any(IsTemporaryPublishDirectory), Is.False);
         }
 
         [Test]
@@ -346,8 +445,35 @@ namespace Weave.Tests
             new AtomicContentPublisher(storage).Publish(Build(), "release");
 
             Assert.That(storage.Directories, Does.Contain("release"));
-            Assert.That(storage.Directories.Any(path => path.Contains(".staging.") || path.Contains(".backup.")), Is.False);
+            Assert.That(storage.Directories.Any(IsTemporaryPublishDirectory), Is.False);
             Assert.That(storage.Files.Keys.Any(path => path.StartsWith("release/", StringComparison.Ordinal)), Is.True);
+        }
+
+        [Test]
+        public void PhysicalPublishWritesCompleteReleaseWithoutTemporaryDirectories()
+        {
+            var root = Path.Combine(Path.GetTempPath(), $"weave-content-publish-{Guid.NewGuid():N}");
+            var destination = Path.Combine(root, "release");
+            try
+            {
+                Directory.CreateDirectory(destination);
+                File.WriteAllText(Path.Combine(destination, "previous.txt"), "previous");
+
+                new AtomicContentPublisher(new PhysicalContentPublishStorage()).Publish(Build(), destination);
+
+                Assert.That(File.Exists(Path.Combine(destination, "definitions.msgpack")), Is.True);
+                Assert.That(File.Exists(Path.Combine(destination, "content-manifest.json")), Is.True);
+                Assert.That(File.Exists(Path.Combine(destination, "previous.txt")), Is.False);
+                Assert.That(Directory.Exists(destination + ".staging"), Is.False);
+                Assert.That(Directory.Exists(destination + ".backup"), Is.False);
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
         }
 
         [Test]
@@ -431,10 +557,11 @@ namespace Weave.Tests
 
         private static ContentArtifactBuildRequest BuildRequest(
             ContentCompilationResult content,
-            IEnumerable<AssetBindingRecord>? bindings = null) =>
+            IEnumerable<AssetBindingRecord>? bindings = null,
+            GraphCompilationResult? graphs = null) =>
             new ContentArtifactBuildRequest(
                 content,
-                new GraphCompilationResult(Array.Empty<CompiledGraphRecord>(), Array.Empty<ContentDiagnostic>()),
+                graphs ?? new GraphCompilationResult(Array.Empty<CompiledGraphRecord>(), Array.Empty<ContentDiagnostic>()),
                 bindings ?? Array.Empty<AssetBindingRecord>(),
                 new ContentManifestVersion("manifest-current"),
                 new GameDataVersion("content-current"),
@@ -473,6 +600,10 @@ namespace Weave.Tests
 
         private static byte[] ArtifactBytes(ContentArtifactBuildResult build, string path) =>
             build.Artifacts.Single(item => item.RelativePath == path).Bytes;
+
+        private static bool IsTemporaryPublishDirectory(string path) =>
+            path.EndsWith(".staging", StringComparison.Ordinal)
+            || path.EndsWith(".backup", StringComparison.Ordinal);
 
         private sealed class RecordingStorage : IContentPublishStorage
         {
