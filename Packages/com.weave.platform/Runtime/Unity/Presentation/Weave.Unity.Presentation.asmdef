@@ -1,0 +1,11 @@
+{
+  "name": "Weave.Unity.Presentation",
+  "rootNamespace": "Weave.Unity.Presentation",
+  "references": [
+    "Weave.Presentation",
+    "Weave.Unity.Adapter"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

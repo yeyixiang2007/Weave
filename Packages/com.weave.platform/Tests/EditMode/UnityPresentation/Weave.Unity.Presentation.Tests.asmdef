@@ -1,0 +1,18 @@
+{
+  "name": "Weave.Unity.Presentation.Tests",
+  "rootNamespace": "Weave.Tests.UnityPresentation",
+  "references": [
+    "Weave.Presentation",
+    "Weave.Unity.Adapter",
+    "Weave.Unity.Presentation"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

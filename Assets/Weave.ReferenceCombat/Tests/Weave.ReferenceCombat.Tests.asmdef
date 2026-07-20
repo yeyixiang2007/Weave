@@ -6,6 +6,7 @@
     "Weave.Contracts",
     "Weave.GameData",
     "Weave.Kernel",
+    "Weave.Presentation",
     "Weave.ReferenceCombat",
     "Weave.Replay",
     "Weave.Serialization",

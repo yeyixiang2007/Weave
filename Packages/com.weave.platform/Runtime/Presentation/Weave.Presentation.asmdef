@@ -1,0 +1,8 @@
+{
+  "name": "Weave.Presentation",
+  "rootNamespace": "Weave.Presentation",
+  "references": [],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}
