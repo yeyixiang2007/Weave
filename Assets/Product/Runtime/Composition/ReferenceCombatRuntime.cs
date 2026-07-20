@@ -151,13 +151,16 @@ namespace Weave.Product.Composition
     {
         private readonly ReferenceCombatState _state;
         private readonly ReferenceCombatOverviewPageViewModel _viewModel;
+        private readonly ReferenceCombatFlowCoordinator _flow;
 
         public ReferenceCombatOverviewRefreshSystem(
             ReferenceCombatState state,
-            ReferenceCombatOverviewPageViewModel viewModel)
+            ReferenceCombatOverviewPageViewModel viewModel,
+            ReferenceCombatFlowCoordinator flow)
         {
             _state = state ?? throw new ArgumentNullException(nameof(state));
             _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+            _flow = flow ?? throw new ArgumentNullException(nameof(flow));
         }
 
         public WeaveFramePhase Phase => WeaveFramePhase.LatePresentation;
@@ -165,6 +168,7 @@ namespace Weave.Product.Composition
         public void Execute(WeaveFrameContext context)
         {
             _viewModel.Refresh(_state);
+            _flow.RefreshActiveDetails();
         }
     }
 
@@ -181,6 +185,7 @@ namespace Weave.Product.Composition
         private readonly SceneFlowCoordinator _sceneFlow;
         private readonly ReferenceCombatOverviewCommandGateway _overviewCommands;
         private readonly ReferenceCombatOverviewPageViewModel _overviewViewModel;
+        private readonly ReferenceCombatFlowCoordinator _flow;
         private readonly IUIScreenBackend _screenBackend;
         private InputActionMap? _actionMap;
         private PresentationFrameSystem<CombatEvent, CombatPresentationCue>? _presentation;
@@ -198,6 +203,7 @@ namespace Weave.Product.Composition
             SceneFlowCoordinator sceneFlow,
             ReferenceCombatOverviewCommandGateway overviewCommands,
             ReferenceCombatOverviewPageViewModel overviewViewModel,
+            ReferenceCombatFlowCoordinator flow,
             IUIScreenBackend screenBackend)
         {
             _application = application ?? throw new ArgumentNullException(nameof(application));
@@ -209,6 +215,7 @@ namespace Weave.Product.Composition
             _sceneFlow = sceneFlow ?? throw new ArgumentNullException(nameof(sceneFlow));
             _overviewCommands = overviewCommands ?? throw new ArgumentNullException(nameof(overviewCommands));
             _overviewViewModel = overviewViewModel ?? throw new ArgumentNullException(nameof(overviewViewModel));
+            _flow = flow ?? throw new ArgumentNullException(nameof(flow));
             _screenBackend = screenBackend ?? throw new ArgumentNullException(nameof(screenBackend));
         }
 
@@ -237,7 +244,10 @@ namespace Weave.Product.Composition
                 simulation,
                 committedEvents,
                 _presentation,
-                new ReferenceCombatOverviewRefreshSystem(_application.Host.State, _overviewViewModel)
+                new ReferenceCombatOverviewRefreshSystem(
+                    _application.Host.State,
+                    _overviewViewModel,
+                    _flow)
             }, _mainThreadDispatcher);
             _actionMap = new InputActionMap("gameplay");
             _actionMap.AddAction("strike", InputActionType.Button, "<Keyboard>/space");
@@ -248,16 +258,13 @@ namespace Weave.Product.Composition
             {
                 new UIScreenDefinition(
                     ReferenceCombatOverviewUGUIScreenFactory.OverviewScreen,
-                    new[]
-                    {
-                        UIBackendCapabilities.DataBinding,
-                        UIBackendCapabilities.TextRendering,
-                        UIBackendCapabilities.FocusNavigation,
-                        UIBackendCapabilities.PointerInput,
-                        UIBackendCapabilities.GamepadInput,
-                        UIBackendCapabilities.ReducedMotion,
-                        UIBackendCapabilities.BidirectionalLayout
-                    })
+                    RequiredPageCapabilities()),
+                new UIScreenDefinition(
+                    ReferenceCombatDetailsUGUIScreenFactory.DetailsScreen,
+                    RequiredPageCapabilities()),
+                new UIScreenDefinition(
+                    ReferenceCombatStrikeConfirmationUGUIScreenFactory.ConfirmationScreen,
+                    RequiredPageCapabilities())
             });
             var router = UIRouter.Create(catalog, _screenBackend);
             if (!router.IsSuccess)
@@ -266,7 +273,22 @@ namespace Weave.Product.Composition
             }
 
             _uiRouter = router.Value;
+            _flow.Bind(router.Value);
             _overviewOpen = OpenOverviewAsync();
+        }
+
+        private static UIBackendCapability[] RequiredPageCapabilities()
+        {
+            return new[]
+            {
+                UIBackendCapabilities.DataBinding,
+                UIBackendCapabilities.TextRendering,
+                UIBackendCapabilities.FocusNavigation,
+                UIBackendCapabilities.PointerInput,
+                UIBackendCapabilities.GamepadInput,
+                UIBackendCapabilities.ReducedMotion,
+                UIBackendCapabilities.BidirectionalLayout
+            };
         }
 
         public void Observe(TickDebtObservation observation)
@@ -277,7 +299,13 @@ namespace Weave.Product.Composition
         public void Dispose()
         {
             _mainThreadDispatcher.VerifyAccess();
-            _uiRouter?.Dispose();
+            var router = _uiRouter;
+            if (router != null)
+            {
+                _flow.Unbind(router);
+                router.Dispose();
+            }
+
             _uiRouter = null;
             _overviewOpen = null;
             if (_inputFrameSystem != null)
@@ -325,9 +353,11 @@ namespace Weave.Product.Composition
 
             try
             {
-                var opened = await router.OpenAsync(new UIScreenRequest(
-                    ReferenceCombatOverviewUGUIScreenFactory.OverviewScreen,
-                    _overviewViewModel));
+                var opened = await router.PushAsync(
+                    new UIScreenRequest(
+                        ReferenceCombatOverviewUGUIScreenFactory.OverviewScreen,
+                        _overviewViewModel),
+                    UIRoutePresencePolicy.Reject);
                 if (!opened.IsSuccess && _uiRouter != null)
                 {
                     UnityEngine.Debug.LogError(opened.Error.Message);

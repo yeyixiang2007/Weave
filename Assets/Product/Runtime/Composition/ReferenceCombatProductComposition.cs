@@ -37,11 +37,15 @@ namespace Weave.Product.Composition
             builder.Register<IMainThreadDispatcher, MainThreadDispatcher>(Lifetime.Singleton);
             builder.Register<ISceneLoadBackend, UnityAdditiveSceneBackend>(Lifetime.Singleton);
             builder.Register<ReferenceCombatOverviewCommandGateway>(Lifetime.Singleton);
+            builder.Register<ReferenceCombatFlowCoordinator>(Lifetime.Singleton);
             builder.Register<ReferenceCombatOverviewPageViewModel>(resolver =>
                 new ReferenceCombatOverviewPageViewModel(
                     new EntityId(10),
-                    resolver.Resolve<ReferenceCombatOverviewCommandGateway>()),
+                    resolver.Resolve<ReferenceCombatOverviewCommandGateway>(),
+                    resolver.Resolve<ReferenceCombatFlowCoordinator>()),
                 Lifetime.Singleton);
+            builder.Register<IUGUIScreenFactory, ReferenceCombatDetailsUGUIScreenFactory>(Lifetime.Singleton);
+            builder.Register<IUGUIScreenFactory, ReferenceCombatStrikeConfirmationUGUIScreenFactory>(Lifetime.Singleton);
             builder.Register<IUGUIScreenFactory, ReferenceCombatOverviewUGUIScreenFactory>(Lifetime.Singleton);
             builder.Register<IUIScreenBackend, UGUIScreenBackend>(Lifetime.Singleton);
             builder.Register<SceneFlowCoordinator>(Lifetime.Singleton);
@@ -95,7 +99,18 @@ namespace Weave.Product.Composition
                 new LocalizationEntry(english, new LocalizationKey("reference-combat.overview.title"), "Reference Combat"),
                 new LocalizationEntry(english, new LocalizationKey("reference-combat.overview.summary"), "Choose a target, review current health, and issue a strike. This deliberately expansive summary validates readable wrapping on compact displays and within protected screen areas."),
                 new LocalizationEntry(english, new LocalizationKey("reference-combat.combatant"), "Combatant {combatant}: {health} health"),
-                new LocalizationEntry(english, new LocalizationKey("reference-combat.strike"), "Strike selected target"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.overview.details"), "View selected combatant"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.details.title"), "Combatant details"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.details.identity"), "Combatant {combatant}"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.details.health"), "Current health: {health}"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.details.available"), "Available for combat"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.details.unavailable"), "Combatant unavailable"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.details.strike"), "Review strike"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.confirmation.title"), "Confirm strike"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.confirmation.prompt"), "Strike combatant {target}? This action will be issued immediately after confirmation."),
+                new LocalizationEntry(english, new LocalizationKey("navigation.back"), "Back"),
+                new LocalizationEntry(english, new LocalizationKey("dialog.cancel"), "Cancel"),
+                new LocalizationEntry(english, new LocalizationKey("dialog.confirm"), "Confirm"),
                 new LocalizationEntry(english, new LocalizationKey("locale.english"), "English"),
                 new LocalizationEntry(english, new LocalizationKey("locale.arabic"), "Arabic"),
                 new LocalizationEntry(english, new LocalizationKey("accessibility.motion.reduced"), "Reduced motion"),
@@ -103,7 +118,18 @@ namespace Weave.Product.Composition
                 new LocalizationEntry(arabic, new LocalizationKey("reference-combat.overview.title"), "\u0642\u062a\u0627\u0644 \u0645\u0631\u062c\u0639\u064a"),
                 new LocalizationEntry(arabic, new LocalizationKey("reference-combat.overview.summary"), "\u0627\u062e\u062a\u0631 \u0647\u062f\u0641\u0627 \u0648\u0631\u0627\u062c\u0639 \u0627\u0644\u0635\u062d\u0629 \u0627\u0644\u062d\u0627\u0644\u064a\u0629 \u062b\u0645 \u0623\u0635\u062f\u0631 \u0623\u0645\u0631 \u0627\u0644\u0647\u062c\u0648\u0645. \u064a\u062a\u062d\u0642\u0642 \u0647\u0630\u0627 \u0627\u0644\u0646\u0635 \u0627\u0644\u0637\u0648\u064a\u0644 \u0645\u0646 \u0648\u0636\u0648\u062d \u0627\u0644\u0627\u0644\u062a\u0641\u0627\u0641 \u0641\u064a \u0627\u0644\u0634\u0627\u0634\u0627\u062a \u0627\u0644\u0645\u062f\u0645\u062c\u0629."),
                 new LocalizationEntry(arabic, new LocalizationKey("reference-combat.combatant"), "\u0627\u0644\u0645\u0642\u0627\u062a\u0644 {combatant}: \u0627\u0644\u0635\u062d\u0629 {health}"),
-                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.strike"), "\u0647\u0627\u062c\u0645 \u0627\u0644\u0647\u062f\u0641 \u0627\u0644\u0645\u062d\u062f\u062f"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.overview.details"), "\u0627\u0639\u0631\u0636 \u0627\u0644\u0645\u0642\u0627\u062a\u0644 \u0627\u0644\u0645\u062d\u062f\u062f"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.details.title"), "\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u0645\u0642\u0627\u062a\u0644"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.details.identity"), "\u0627\u0644\u0645\u0642\u0627\u062a\u0644 {combatant}"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.details.health"), "\u0627\u0644\u0635\u062d\u0629 \u0627\u0644\u062d\u0627\u0644\u064a\u0629: {health}"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.details.available"), "\u0645\u062a\u0627\u062d \u0644\u0644\u0642\u062a\u0627\u0644"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.details.unavailable"), "\u0627\u0644\u0645\u0642\u0627\u062a\u0644 \u063a\u064a\u0631 \u0645\u062a\u0627\u062d"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.details.strike"), "\u0631\u0627\u062c\u0639 \u0627\u0644\u0647\u062c\u0648\u0645"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.confirmation.title"), "\u062a\u0623\u0643\u064a\u062f \u0627\u0644\u0647\u062c\u0648\u0645"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.confirmation.prompt"), "\u0647\u0644 \u062a\u0631\u064a\u062f \u0645\u0647\u0627\u062c\u0645\u0629 \u0627\u0644\u0645\u0642\u0627\u062a\u0644 {target}\u061f \u0633\u064a\u0635\u062f\u0631 \u0627\u0644\u0623\u0645\u0631 \u0641\u0648\u0631\u0627 \u0628\u0639\u062f \u0627\u0644\u062a\u0623\u0643\u064a\u062f."),
+                new LocalizationEntry(arabic, new LocalizationKey("navigation.back"), "\u0631\u062c\u0648\u0639"),
+                new LocalizationEntry(arabic, new LocalizationKey("dialog.cancel"), "\u0625\u0644\u063a\u0627\u0621"),
+                new LocalizationEntry(arabic, new LocalizationKey("dialog.confirm"), "\u062a\u0623\u0643\u064a\u062f"),
                 new LocalizationEntry(arabic, new LocalizationKey("locale.english"), "English"),
                 new LocalizationEntry(arabic, new LocalizationKey("locale.arabic"), "\u0627\u0644\u0639\u0631\u0628\u064a\u0629"),
                 new LocalizationEntry(arabic, new LocalizationKey("accessibility.motion.reduced"), "\u062d\u0631\u0643\u0629 \u0645\u062e\u0641\u0636\u0629"),

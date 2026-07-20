@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using RTLTMPro;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Weave.Accessibility;
 using Weave.Binding;
@@ -69,8 +68,10 @@ namespace Weave.Product.Composition
                     subscribe: () => _localization.Changed += page.RenderLocalizedContent,
                     unsubscribe: () => _localization.Changed -= page.RenderLocalizedContent));
                 page.RenderLocalizedContent();
-                page.FocusDefault();
-                return Result<IUIScreenLease>.Success(new UGUIScreenLease(request.Screen, root));
+                return Result<IUIScreenLease>.Success(new UGUIScreenLease(
+                    request.Screen,
+                    root,
+                    page.DefaultFocus));
             }
             catch
             {
@@ -95,6 +96,7 @@ namespace Weave.Product.Composition
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             root.AddComponent<GraphicRaycaster>();
+            root.AddComponent<CanvasGroup>();
 
             var rootRect = (RectTransform)root.transform;
             Stretch(rootRect);
@@ -142,7 +144,7 @@ namespace Weave.Product.Composition
             combatantsLayout.childForceExpandHeight = false;
             combatants.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            var strike = CreateButton("Strike", content, 420f);
+            var strike = CreateButton("Open Combatant Details", content, 420f);
             strike.GetComponent<LayoutElement>().preferredHeight = 72f;
             var motionNotice = CreateText("Motion Policy", content, 20f, FontStyles.Normal, TextSecondary);
 
@@ -158,10 +160,10 @@ namespace Weave.Product.Composition
                 motionNotice);
             english.onClick.AddListener(page.SelectEnglish);
             arabic.onClick.AddListener(page.SelectArabic);
-            strike.onClick.AddListener(page.RequestStrike);
+            strike.onClick.AddListener(page.RequestDetails);
             binding.Lifetime.Register(() => english.onClick.RemoveListener(page.SelectEnglish));
             binding.Lifetime.Register(() => arabic.onClick.RemoveListener(page.SelectArabic));
-            binding.Lifetime.Register(() => strike.onClick.RemoveListener(page.RequestStrike));
+            binding.Lifetime.Register(() => strike.onClick.RemoveListener(page.RequestDetails));
             return page;
         }
 
@@ -278,6 +280,8 @@ namespace Weave.Product.Composition
                 _motionNotice = motionNotice;
             }
 
+            public GameObject DefaultFocus => _english.gameObject;
+
             public void RenderLocalizedContent()
             {
                 var title = _owner.Resolve("reference-combat.overview.title", "Reference Combat");
@@ -288,7 +292,9 @@ namespace Weave.Product.Composition
                 ApplyText(_subtitle, subtitle);
                 SetLabel(_english, _owner.Resolve("locale.english", "English"));
                 SetLabel(_arabic, _owner.Resolve("locale.arabic", "Arabic"));
-                SetLabel(_strike, _owner.Resolve("reference-combat.strike", "Strike selected target"));
+                SetLabel(
+                    _strike,
+                    _owner.Resolve("reference-combat.overview.details", "View selected combatant"));
                 ApplyText(
                     _motionNotice,
                     _owner.Resolve(
@@ -345,11 +351,6 @@ namespace Weave.Product.Composition
                 _strike.interactable = snapshot.CanRequestStrike;
             }
 
-            public void FocusDefault()
-            {
-                EventSystem.current?.SetSelectedGameObject(_english.gameObject);
-            }
-
             public void SelectEnglish()
             {
                 SetLocale("en-US");
@@ -360,9 +361,13 @@ namespace Weave.Product.Composition
                 SetLocale("ar");
             }
 
-            public void RequestStrike()
+            public void RequestDetails()
             {
-                _owner._viewModel.RequestStrike();
+                var selectedTarget = _snapshot?.SelectedTarget;
+                if (selectedTarget.HasValue)
+                {
+                    _owner._viewModel.RequestCombatantDetails(selectedTarget.Value);
+                }
             }
 
             private void SetLocale(string locale)
