@@ -13,8 +13,10 @@ namespace Weave.Tests
         {
             "UnityEngine",
             "UnityEditor",
+            "Unity.InputSystem",
             "VContainer",
-            "Cysharp.Threading.Tasks"
+            "Cysharp.Threading.Tasks",
+            "Weave.Unity."
         };
 
         [Test]
@@ -61,6 +63,21 @@ namespace Weave.Tests
             {
                 var json = File.ReadAllText(assemblyDefinition);
                 Assert.That(json.Contains("Weave.Unity."), Is.False, assemblyDefinition);
+            }
+        }
+
+        [Test]
+        public void EngineIndependentAssembliesRejectContainerAndInputSystemDependencies()
+        {
+            var runtimeRoot = FindRuntimeRoot();
+            var assemblyDefinitions = Directory.GetFiles(runtimeRoot, "*.asmdef", SearchOption.AllDirectories)
+                .Where(assemblyDefinition => !IsUnityIntegrationSource(runtimeRoot, assemblyDefinition));
+
+            foreach (var assemblyDefinition in assemblyDefinitions)
+            {
+                var json = File.ReadAllText(assemblyDefinition);
+                Assert.That(json.Contains("VContainer"), Is.False, assemblyDefinition);
+                Assert.That(json.Contains("Unity.InputSystem"), Is.False, assemblyDefinition);
             }
         }
 

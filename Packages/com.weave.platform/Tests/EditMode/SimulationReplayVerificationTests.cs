@@ -56,6 +56,29 @@ namespace Weave.Tests
         }
 
         [Test]
+        public void SustainedTickDebtHonorsEveryFrameBudgetAndEventuallyAdvancesEveryTick()
+        {
+            var host = CreateHost(frameTickBudget: 2);
+            host.Start();
+
+            var delayedFrame = host.AdvanceFrame(TimeSpan.FromMilliseconds(950));
+            var recoveryFrames = new[]
+            {
+                host.AdvanceFrame(TimeSpan.Zero),
+                host.AdvanceFrame(TimeSpan.Zero),
+                host.AdvanceFrame(TimeSpan.Zero),
+                host.AdvanceFrame(TimeSpan.Zero)
+            };
+
+            Assert.That(delayedFrame.AdvancedTicks, Is.EqualTo(2));
+            Assert.That(recoveryFrames.Select(frame => frame.AdvancedTicks), Is.EqualTo(new[] { 2, 2, 2, 1 }));
+            Assert.That(recoveryFrames.All(frame => frame.AdvancedTicks <= 2), Is.True);
+            Assert.That(host.Tick.Value, Is.EqualTo(9));
+            Assert.That(host.TickDebt, Is.Zero);
+            Assert.That(recoveryFrames[^1].RetainedTime, Is.EqualTo(TimeSpan.FromMilliseconds(50)));
+        }
+
+        [Test]
         public void StableSchedulerIgnoresContainerInsertionOrder()
         {
             var forward = new StableScheduler<string>();
