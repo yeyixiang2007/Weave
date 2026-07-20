@@ -1,0 +1,16 @@
+{
+  "name": "Weave.Editor.Build",
+  "rootNamespace": "Weave.Editor.Build",
+  "references": [
+    "Weave.Contracts",
+    "Weave.Editor.Core",
+    "Weave.GameData",
+    "Weave.Serialization"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}
