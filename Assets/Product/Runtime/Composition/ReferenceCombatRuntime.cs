@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using UnityEngine.InputSystem;
 using VContainer.Unity;
 using Weave.Application;
@@ -11,7 +12,9 @@ using Weave.Kernel;
 using Weave.Presentation;
 using Weave.ReferenceCombat;
 using Weave.ReferenceCombat.Presentation;
+using Weave.ReferenceCombat.UI;
 using Weave.Simulation;
+using Weave.UI;
 using Weave.Unity.Adapter;
 using Weave.Unity.Input;
 using Weave.Unity.Presentation;
@@ -19,6 +22,49 @@ using Weave.Unity.SceneFlow;
 
 namespace Weave.Product.Composition
 {
+    public sealed class ReferenceCombatOverviewCommandGateway : IReferenceCombatOverviewCommands
+    {
+        private IInputCommandSink? _sink;
+        private long _commandSequence;
+
+        public void Bind(IInputCommandSink sink)
+        {
+            _sink = sink ?? throw new ArgumentNullException(nameof(sink));
+        }
+
+        public void Unbind(IInputCommandSink sink)
+        {
+            if (ReferenceEquals(_sink, sink))
+            {
+                _sink = null;
+            }
+        }
+
+        public void RequestStrike(EntityId attacker, EntityId target)
+        {
+            var sink = _sink ?? throw new InvalidOperationException("Reference combat input is unavailable.");
+            sink.Submit(CreateStrikeCommand(attacker, target));
+        }
+
+        public StrikeCommand CreateStrikeCommand(EntityId attacker, EntityId target)
+        {
+            var sequence = Interlocked.Increment(ref _commandSequence);
+            var identifierBytes = new byte[16];
+            BitConverter.GetBytes(sequence).CopyTo(identifierBytes, 0);
+            var identifier = new Guid(identifierBytes);
+            return new StrikeCommand(
+                new CommandMetadata(
+                    new CommandId(identifier),
+                    new CorrelationId(identifier),
+                    "unity.input",
+                    "reference-combat.strike."
+                    + sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                attacker,
+                target,
+                12);
+        }
+    }
+
     public sealed class ReferenceCombatInputFrameSystem : IInputCommandSink, IWeaveFrameSystem
     {
         private readonly Queue<ReferenceCombatCommand> _pending = new Queue<ReferenceCombatCommand>();
@@ -101,6 +147,27 @@ namespace Weave.Product.Composition
         public IReadOnlyList<CommittedEvent<CombatEvent>> ReadCommittedEvents() => _committed;
     }
 
+    public sealed class ReferenceCombatOverviewRefreshSystem : IWeaveFrameSystem
+    {
+        private readonly ReferenceCombatState _state;
+        private readonly ReferenceCombatOverviewPageViewModel _viewModel;
+
+        public ReferenceCombatOverviewRefreshSystem(
+            ReferenceCombatState state,
+            ReferenceCombatOverviewPageViewModel viewModel)
+        {
+            _state = state ?? throw new ArgumentNullException(nameof(state));
+            _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        }
+
+        public WeaveFramePhase Phase => WeaveFramePhase.LatePresentation;
+
+        public void Execute(WeaveFrameContext context)
+        {
+            _viewModel.Refresh(_state);
+        }
+    }
+
     public sealed class ReferenceCombatRuntimeCoordinator : IStartable, IDisposable, ITickDebtObserver
     {
         private static readonly InputContextId GameplayContext = new InputContextId("gameplay");
@@ -112,10 +179,15 @@ namespace Weave.Product.Composition
         private readonly InputSystemActionAdapter _inputSystem;
         private readonly ReferenceCombatCueView _cueView;
         private readonly SceneFlowCoordinator _sceneFlow;
+        private readonly ReferenceCombatOverviewCommandGateway _overviewCommands;
+        private readonly ReferenceCombatOverviewPageViewModel _overviewViewModel;
+        private readonly IUIScreenBackend _screenBackend;
         private InputActionMap? _actionMap;
         private PresentationFrameSystem<CombatEvent, CombatPresentationCue>? _presentation;
         private WeavePlayerLoop? _playerLoop;
-        private long _commandSequence;
+        private ReferenceCombatInputFrameSystem? _inputFrameSystem;
+        private UIRouter? _uiRouter;
+        private Task? _overviewOpen;
 
         public ReferenceCombatRuntimeCoordinator(
             ReferenceCombatApplication application,
@@ -123,7 +195,10 @@ namespace Weave.Product.Composition
             UnityUnscaledTimeDriver driver,
             InputSystemActionAdapter inputSystem,
             ReferenceCombatCueView cueView,
-            SceneFlowCoordinator sceneFlow)
+            SceneFlowCoordinator sceneFlow,
+            ReferenceCombatOverviewCommandGateway overviewCommands,
+            ReferenceCombatOverviewPageViewModel overviewViewModel,
+            IUIScreenBackend screenBackend)
         {
             _application = application ?? throw new ArgumentNullException(nameof(application));
             _mainThreadDispatcher = mainThreadDispatcher
@@ -132,6 +207,9 @@ namespace Weave.Product.Composition
             _inputSystem = inputSystem ?? throw new ArgumentNullException(nameof(inputSystem));
             _cueView = cueView ?? throw new ArgumentNullException(nameof(cueView));
             _sceneFlow = sceneFlow ?? throw new ArgumentNullException(nameof(sceneFlow));
+            _overviewCommands = overviewCommands ?? throw new ArgumentNullException(nameof(overviewCommands));
+            _overviewViewModel = overviewViewModel ?? throw new ArgumentNullException(nameof(overviewViewModel));
+            _screenBackend = screenBackend ?? throw new ArgumentNullException(nameof(screenBackend));
         }
 
         public TickDebtObservation LastTickDebt { get; private set; }
@@ -139,8 +217,9 @@ namespace Weave.Product.Composition
         public void Start()
         {
             _mainThreadDispatcher.VerifyAccess();
-            var inputSystem = new ReferenceCombatInputFrameSystem(_application, _mainThreadDispatcher);
-            var inputAdapter = CreateInputAdapter(inputSystem);
+            _inputFrameSystem = new ReferenceCombatInputFrameSystem(_application, _mainThreadDispatcher);
+            _overviewCommands.Bind(_inputFrameSystem);
+            var inputAdapter = CreateInputAdapter(_inputFrameSystem);
             var committedEvents = new ReferenceCombatEventCommitSystem(_application.Host.State);
             var presenter = new CommittedEventPresenter<CombatEvent, CombatPresentationCue>(
                 new ReferenceCombatPresentationMapper(),
@@ -154,15 +233,40 @@ namespace Weave.Product.Composition
                 this);
             _playerLoop = new WeavePlayerLoop(new IWeaveFrameSystem[]
             {
-                inputSystem,
+                _inputFrameSystem,
                 simulation,
                 committedEvents,
-                _presentation
+                _presentation,
+                new ReferenceCombatOverviewRefreshSystem(_application.Host.State, _overviewViewModel)
             }, _mainThreadDispatcher);
             _actionMap = new InputActionMap("gameplay");
             _actionMap.AddAction("strike", InputActionType.Button, "<Keyboard>/space");
             _inputSystem.Initialize(inputAdapter, _actionMap, GameplayContext);
             _driver.Bind(_playerLoop);
+            _overviewViewModel.Refresh(_application.Host.State);
+            var catalog = new UIScreenCatalog(new[]
+            {
+                new UIScreenDefinition(
+                    ReferenceCombatOverviewUGUIScreenFactory.OverviewScreen,
+                    new[]
+                    {
+                        UIBackendCapabilities.DataBinding,
+                        UIBackendCapabilities.TextRendering,
+                        UIBackendCapabilities.FocusNavigation,
+                        UIBackendCapabilities.PointerInput,
+                        UIBackendCapabilities.GamepadInput,
+                        UIBackendCapabilities.ReducedMotion,
+                        UIBackendCapabilities.BidirectionalLayout
+                    })
+            });
+            var router = UIRouter.Create(catalog, _screenBackend);
+            if (!router.IsSuccess)
+            {
+                throw new InvalidOperationException(router.Error.Message);
+            }
+
+            _uiRouter = router.Value;
+            _overviewOpen = OpenOverviewAsync();
         }
 
         public void Observe(TickDebtObservation observation)
@@ -173,6 +277,14 @@ namespace Weave.Product.Composition
         public void Dispose()
         {
             _mainThreadDispatcher.VerifyAccess();
+            _uiRouter?.Dispose();
+            _uiRouter = null;
+            _overviewOpen = null;
+            if (_inputFrameSystem != null)
+            {
+                _overviewCommands.Unbind(_inputFrameSystem);
+                _inputFrameSystem = null;
+            }
             _sceneFlow.Dispose();
             _inputSystem.Shutdown();
             if (_playerLoop != null)
@@ -199,26 +311,35 @@ namespace Weave.Product.Composition
                 StrikeAction,
                 Weave.Unity.Input.InputActionPhase.Performed,
                 null,
-                _ => CreateStrikeCommand()));
+                _ => _overviewCommands.CreateStrikeCommand(new EntityId(10), new EntityId(20))));
             return new InputCommandAdapter(map, inputSystem, GameplayContext, true);
         }
 
-        private StrikeCommand CreateStrikeCommand()
+        private async Task OpenOverviewAsync()
         {
-            var sequence = Interlocked.Increment(ref _commandSequence);
-            var identifierBytes = new byte[16];
-            BitConverter.GetBytes(sequence).CopyTo(identifierBytes, 0);
-            var identifier = new Guid(identifierBytes);
-            return new StrikeCommand(
-                new CommandMetadata(
-                    new CommandId(identifier),
-                    new CorrelationId(identifier),
-                    "unity.input",
-                    "reference-combat.strike."
-                    + sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                new EntityId(10),
-                new EntityId(20),
-                12);
+            var router = _uiRouter;
+            if (router == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var opened = await router.OpenAsync(new UIScreenRequest(
+                    ReferenceCombatOverviewUGUIScreenFactory.OverviewScreen,
+                    _overviewViewModel));
+                if (!opened.IsSuccess && _uiRouter != null)
+                {
+                    UnityEngine.Debug.LogError(opened.Error.Message);
+                }
+            }
+            catch (Exception exception)
+            {
+                if (_uiRouter != null)
+                {
+                    UnityEngine.Debug.LogError("Opening the reference combat overview failed: " + exception.Message);
+                }
+            }
         }
     }
 }

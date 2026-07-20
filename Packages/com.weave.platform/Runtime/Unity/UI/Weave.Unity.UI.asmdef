@@ -1,0 +1,16 @@
+{
+  "name": "Weave.Unity.UI",
+  "rootNamespace": "Weave.Unity.UI",
+  "references": [
+    "Unity.InputSystem",
+    "Unity.InputSystem.UI",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI",
+    "Weave.Kernel",
+    "Weave.Localization",
+    "Weave.UI"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

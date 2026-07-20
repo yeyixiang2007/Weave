@@ -43,12 +43,32 @@
       },
       "url": "https://packages.unity.cn"
     },
+    "com.unity.textmeshpro": {
+      "version": "3.0.9",
+      "depth": 1,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.ugui": "1.0.0"
+      },
+      "url": "https://packages.unity.cn"
+    },
+    "com.unity.ugui": {
+      "version": "1.0.0",
+      "depth": 1,
+      "source": "builtin",
+      "dependencies": {
+        "com.unity.modules.ui": "1.0.0",
+        "com.unity.modules.imgui": "1.0.0"
+      }
+    },
     "com.weave.platform": {
       "version": "file:com.weave.platform",
       "depth": 0,
       "source": "embedded",
       "dependencies": {
         "com.unity.inputsystem": "1.7.0",
+        "com.unity.textmeshpro": "3.0.9",
+        "com.unity.ugui": "1.0.0",
         "jp.hadashikick.vcontainer": "1.17.0",
         "com.unity.nuget.newtonsoft-json": "3.2.1"
       }

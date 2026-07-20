@@ -3,13 +3,19 @@
 using System;
 using VContainer;
 using VContainer.Unity;
+using Weave.Accessibility;
+using Weave.Contracts;
+using Weave.Localization;
 using Weave.Modules;
 using Weave.ReferenceCombat;
+using Weave.ReferenceCombat.UI;
 using Weave.Simulation;
+using Weave.UI;
 using Weave.Unity.Adapter;
 using Weave.Unity.Bootstrap;
 using Weave.Unity.Input;
 using Weave.Unity.SceneFlow;
+using Weave.Unity.UI;
 
 namespace Weave.Product.Composition
 {
@@ -22,8 +28,23 @@ namespace Weave.Product.Composition
         public override void Register(IContainerBuilder builder, RuntimeProfileAsset runtimeProfile)
         {
             builder.RegisterInstance(CreateApplication());
+            builder.RegisterInstance(CreateLocalization());
+            builder.RegisterInstance(new AccessibilityPolicy(
+                reduceMotion: true,
+                subtitlesEnabled: true,
+                subtitleSpeakerLabels: true,
+                ColorVisionMode.Standard,
+                VibrationPreference.Reduced));
             builder.Register<IMainThreadDispatcher, MainThreadDispatcher>(Lifetime.Singleton);
             builder.Register<ISceneLoadBackend, UnityAdditiveSceneBackend>(Lifetime.Singleton);
+            builder.Register<ReferenceCombatOverviewCommandGateway>(Lifetime.Singleton);
+            builder.Register<ReferenceCombatOverviewPageViewModel>(resolver =>
+                new ReferenceCombatOverviewPageViewModel(
+                    new EntityId(10),
+                    resolver.Resolve<ReferenceCombatOverviewCommandGateway>()),
+                Lifetime.Singleton);
+            builder.Register<IUGUIScreenFactory, ReferenceCombatOverviewUGUIScreenFactory>(Lifetime.Singleton);
+            builder.Register<IUIScreenBackend, UGUIScreenBackend>(Lifetime.Singleton);
             builder.Register<SceneFlowCoordinator>(Lifetime.Singleton);
             builder.RegisterComponentInHierarchy<UnityUnscaledTimeDriver>();
             builder.RegisterComponentInHierarchy<InputSystemActionAdapter>();
@@ -43,6 +64,51 @@ namespace Weave.Product.Composition
                 ReferenceCombatEvidence.Seed,
                 TimeSpan.FromMilliseconds(100));
             return ReferenceCombatApplication.Create(ruleSet, session);
+        }
+
+        private static LocalizationSession CreateLocalization()
+        {
+            var english = new LocaleId("en-US");
+            var arabic = new LocaleId("ar");
+            var profiles = new[]
+            {
+                new LocaleTextProfile(
+                    english,
+                    WritingDirection.LeftToRight,
+                    new[] { new FontResourceId("Fonts/WeaveLatin") },
+                    wrapping: TextWrappingPreference.Word,
+                    expectedExpansion: 1.35f),
+                new LocaleTextProfile(
+                    arabic,
+                    WritingDirection.RightToLeft,
+                    new[] { new FontResourceId("Fonts/WeaveArabic") },
+                    new[] { english },
+                    TextWrappingPreference.Word,
+                    expectedExpansion: 1.55f,
+                    requiresContextualShaping: true)
+            };
+            var entries = new[]
+            {
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.overview.title"), "Reference Combat"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.overview.summary"), "Choose a target, review current health, and issue a strike. This deliberately expansive summary validates readable wrapping on compact displays and within protected screen areas."),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.combatant"), "Combatant {combatant}: {health} health"),
+                new LocalizationEntry(english, new LocalizationKey("reference-combat.strike"), "Strike selected target"),
+                new LocalizationEntry(english, new LocalizationKey("locale.english"), "English"),
+                new LocalizationEntry(english, new LocalizationKey("locale.arabic"), "Arabic"),
+                new LocalizationEntry(english, new LocalizationKey("accessibility.motion.reduced"), "Reduced motion"),
+                new LocalizationEntry(english, new LocalizationKey("accessibility.motion.standard"), "Standard motion"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.overview.title"), "\u0642\u062a\u0627\u0644 \u0645\u0631\u062c\u0639\u064a"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.overview.summary"), "\u0627\u062e\u062a\u0631 \u0647\u062f\u0641\u0627 \u0648\u0631\u0627\u062c\u0639 \u0627\u0644\u0635\u062d\u0629 \u0627\u0644\u062d\u0627\u0644\u064a\u0629 \u062b\u0645 \u0623\u0635\u062f\u0631 \u0623\u0645\u0631 \u0627\u0644\u0647\u062c\u0648\u0645. \u064a\u062a\u062d\u0642\u0642 \u0647\u0630\u0627 \u0627\u0644\u0646\u0635 \u0627\u0644\u0637\u0648\u064a\u0644 \u0645\u0646 \u0648\u0636\u0648\u062d \u0627\u0644\u0627\u0644\u062a\u0641\u0627\u0641 \u0641\u064a \u0627\u0644\u0634\u0627\u0634\u0627\u062a \u0627\u0644\u0645\u062f\u0645\u062c\u0629."),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.combatant"), "\u0627\u0644\u0645\u0642\u0627\u062a\u0644 {combatant}: \u0627\u0644\u0635\u062d\u0629 {health}"),
+                new LocalizationEntry(arabic, new LocalizationKey("reference-combat.strike"), "\u0647\u0627\u062c\u0645 \u0627\u0644\u0647\u062f\u0641 \u0627\u0644\u0645\u062d\u062f\u062f"),
+                new LocalizationEntry(arabic, new LocalizationKey("locale.english"), "English"),
+                new LocalizationEntry(arabic, new LocalizationKey("locale.arabic"), "\u0627\u0644\u0639\u0631\u0628\u064a\u0629"),
+                new LocalizationEntry(arabic, new LocalizationKey("accessibility.motion.reduced"), "\u062d\u0631\u0643\u0629 \u0645\u062e\u0641\u0636\u0629"),
+                new LocalizationEntry(arabic, new LocalizationKey("accessibility.motion.standard"), "\u062d\u0631\u0643\u0629 \u0642\u064a\u0627\u0633\u064a\u0629")
+            };
+            return new LocalizationSession(
+                new DictionaryLocalizationAdapter(english, profiles, entries),
+                english);
         }
     }
 }
