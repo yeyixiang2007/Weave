@@ -4,6 +4,7 @@
   "references": [
     "Weave.Contracts",
     "Weave.Application",
+    "Weave.GameData",
     "Weave.Kernel",
     "Weave.Messaging",
     "Weave.Modules"
