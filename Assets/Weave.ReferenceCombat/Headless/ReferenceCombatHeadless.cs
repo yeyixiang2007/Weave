@@ -208,6 +208,33 @@ namespace Weave.ReferenceCombat.Headless
             File.WriteAllText(path, contents, new UTF8Encoding(false));
         }
 
+        public static SeedFailure PreserveMinimalFailure(
+            ulong failingSeed,
+            Func<ulong, SeedFailure?> evaluate,
+            string fixturePath)
+        {
+            if (evaluate == null)
+            {
+                throw new ArgumentNullException(nameof(evaluate));
+            }
+
+            var initialFailure = evaluate(failingSeed);
+            if (!initialFailure.HasValue)
+            {
+                throw new ArgumentException("Seed does not reproduce the failure.", nameof(failingSeed));
+            }
+
+            var minimizedSeed = Minimize(failingSeed, seed => evaluate(seed).HasValue);
+            var minimizedFailure = evaluate(minimizedSeed);
+            if (!minimizedFailure.HasValue)
+            {
+                throw new InvalidOperationException("Minimized Seed no longer reproduces the failure.");
+            }
+
+            SaveFixture(fixturePath, minimizedFailure.Value);
+            return minimizedFailure.Value;
+        }
+
         private static string Escape(string value) => (value ?? string.Empty).Replace("\r", " ").Replace("\n", " ");
     }
 }

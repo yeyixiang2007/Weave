@@ -303,6 +303,22 @@ namespace Weave.ReferenceCombat.Tests
         }
 
         [Test]
+        public void SeedExplorerMinimizesAndSavesFailureFixture()
+        {
+            var fixturePath = Path.Combine(Path.GetTempPath(), "weave-reference-combat-seed.fixture");
+            var failure = ReferenceCombatSeedExplorer.PreserveMinimalFailure(
+                0xC0FFEEUL,
+                seed => (seed & 0x20UL) == 0
+                    ? (SeedFailure?)null
+                    : new SeedFailure(seed, "effect.budget.exhausted", "authoritative state unchanged"),
+                fixturePath);
+
+            Assert.That(failure.Seed, Is.EqualTo(0x20UL));
+            Assert.That(File.ReadAllLines(fixturePath), Does.Contain("seed=32"));
+            File.Delete(fixturePath);
+        }
+
+        [Test]
         public void IndependentRuleSetRunsWithoutCombatStatusEffectTypes()
         {
             var host = new SimulationHost<BeaconState, IgniteBeaconCommand>(
