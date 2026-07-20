@@ -18,6 +18,8 @@
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Replay\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Simulation\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Serialization\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Resources\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Capabilities\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Editor\**\*.cs" Exclude="..\..\Packages\com.weave.platform\Editor\UnityContent\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Tests\EditMode\**\*.cs"
              Exclude="..\..\Packages\com.weave.platform\Tests\EditMode\UnityAssetBindingTests.cs;..\..\Packages\com.weave.platform\Tests\EditMode\BindingFixtureAsset.cs" />

@@ -1,0 +1,11 @@
+{
+  "name": "Weave.Resources",
+  "rootNamespace": "Weave.Resources",
+  "references": [
+    "Weave.Contracts",
+    "Weave.Kernel"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}

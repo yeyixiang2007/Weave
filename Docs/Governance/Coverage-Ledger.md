@@ -4,7 +4,7 @@
 
 The deterministic rules closure provides a pure C# reference combat path through Application commands, immutable GameData, a narrow Simulation host, product-owned status effects, snapshots, MessagePack replay, and Headless verification.
 
-Persistence, resources, networking, and a general-purpose Simulation framework remain outside this delivery. Authoring and content compilation are covered by the GameData content closure evidence below. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
+Networking and a general-purpose Simulation framework remain outside this delivery. Persistence, resource contracts, settings layering, local integrity checks, and replaceable resource backends are covered below. Unity Addressables wiring remains owned by the Unity runtime bootstrap. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
 
 ## Change Evidence
 
@@ -31,6 +31,7 @@ Persistence, resources, networking, and a general-purpose Simulation framework r
 | `7e5afdc` | File authoring fixtures, graph artifact determinism, and Unity binding artifact/hash stability after asset moves | `ContentPipelineTests`; `UnityAssetBindingTests` |
 | `1d4e2f7` | Graph source metadata uniqueness and UTF-8 BOM handling | `ContentPipelineTests.GraphSourceAcceptsUtfEightBomAndRejectsRepeatedMetadata` |
 | `56d07a0` | Physical filesystem interruption restores the previous release | `ContentPipelineTests.PhysicalPublishFailureRestoresPreviousRelease` |
+| Working tree | Recoverable local saves, resource provider contracts, layered settings, and content integrity checks | Headless contract suite and golden save fixture |
 
 ## Fixed Demonstration
 
@@ -96,12 +97,18 @@ Persistence, resources, networking, and a general-purpose Simulation framework r
 | QS-07 | Pass | Manifest compatibility, artifact length, and SHA-256 are verified before runtime registry construction | `ContentPipelineTests.ManifestHashAndLengthAreVerifiedBeforeRuntimeRegistryCreation` | Independent Verifier |
 | QS-30 | Pass | MessagePack and Manifest bytes remain stable under source row, column, graph node, and edge reordering | Content pipeline determinism tests and golden fixtures | Independent Verifier |
 | QS-31 | Pass | Invalid content and interrupted publishing do not expose a partial release | Invalid build, physical publish, and recovery tests | Independent Verifier |
+| QS-03 | Pass | Local save storage is replaceable through injected contracts | Save round trip and adapter composition tests | Independent Verifier |
+| QS-06 | Pass | Stable ContentId mappings survive address changes | Addressables catalog contract fixture | Independent Verifier |
+| QS-08 | Pass | Supported save schemas migrate explicitly and preserve source data on failure | Migration preservation and failure tests | Independent Verifier |
+| QS-17 | Pass | Interrupted or corrupted local writes recover the last valid envelope | Cancellation and recovery tests | Independent Verifier |
+| QS-18 | Pass | Handles cancel, timeout, duplicate release, cache budget, and leak diagnostics | Resource provider contract fixtures | Independent Verifier |
 
 ## Decision Conformance
 
 | Decision | Disposition | Evidence |
 |---|---|---|
 | ADR-006 | Pass | Fixed tick, explicit Seed, named random streams, stable scheduling, bounded catch-up, snapshots, state hash, and MessagePack replay are implemented in pure C# |
+| ADR-011/012/017/021/032 | Pass | ContentId resources, Addressables boundary, versioned saves, layered settings, integrity checks, and deterministic JSON/AOT fixtures | Headless contract suite |
 
 ## Risk Status
 
@@ -114,6 +121,8 @@ Persistence, resources, networking, and a general-purpose Simulation framework r
 | R-28 | Mitigated | Commands use Application dispatch, rule events use deterministic product dispatch, and runtime failures use isolated consumer semantics |
 | R-42 | Mitigated | Frame catch-up is capped and Tick Debt remains observable until recovered |
 | R-45 | Mitigated | Host, Aggregate, Entity, and Effect mutations enforce owner-thread writes; background data enters only at synchronization points |
+| Save and content tampering | Mitigated | Hash verification precedes decode; migration failures preserve source; invalid signatures are rejected | Persistence and settings security tests |
+| Resource lifetime drift | Mitigated for pure C# providers | Idempotent release, cancellation cleanup, bounded cache, and active-handle diagnostics are contract-tested | Provider contract fixtures |
 
 ## Contract Boundaries
 
@@ -126,3 +135,7 @@ The base determinism contract is scoped to the declared Headless and Unity compa
 The content closure was independently rechecked after implementation by `coverage_audit` and `advanced_phases`. The verifier actions were source-file parsing, CSV row and column reordering, graph node and edge reordering, repeated graph metadata, UTF-8 BOM handling, malformed references and cycles, wire-key reuse, invalid UTF-8, corrupted and trailing MessagePack, artifact path traversal, duplicate bindings, physical publishing, physical interruption recovery, and GUID-preserving Unity asset moves.
 
 The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore` and `./Tools/Verify-ImplementationNaming.ps1`. Unity EditMode evidence is stored in `Temp/WeaveEditModeResults-final2.xml`; golden content evidence is stored under `Packages/com.weave.platform/Tests/Fixtures/GameData/`. Both verifiers reported Pass against the current committed content closure.
+
+## Current Delivery Evidence
+
+`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 131 tests. Fault injection covers half-written saves, migration exceptions, cancelled loads, repeated release, cache over-budget eviction, corrupted hashes, and invalid signatures. Remaining integration risk is Unity Addressables runtime wiring and scene lifetime ownership, intentionally deferred to the Unity runtime bootstrap.

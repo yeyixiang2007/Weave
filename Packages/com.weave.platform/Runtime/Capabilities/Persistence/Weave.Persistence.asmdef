@@ -1,0 +1,10 @@
+{
+  "name": "Weave.Persistence",
+  "rootNamespace": "Weave.Platform.Persistence",
+  "references": [],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "allowUnsafeCode": false,
+  "noEngineReferences": true
+}
