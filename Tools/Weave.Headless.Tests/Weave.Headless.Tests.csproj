@@ -11,6 +11,8 @@
   <ItemGroup>
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Kernel\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Contracts\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Modules\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Messaging\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Tests\EditMode\**\*.cs" />
   </ItemGroup>
   <ItemGroup>

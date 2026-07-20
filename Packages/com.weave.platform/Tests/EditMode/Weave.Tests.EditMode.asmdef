@@ -3,7 +3,9 @@
   "rootNamespace": "Weave.Tests",
   "references": [
     "Weave.Contracts",
-    "Weave.Kernel"
+    "Weave.Kernel",
+    "Weave.Messaging",
+    "Weave.Modules"
   ],
   "includePlatforms": [
     "Editor"
