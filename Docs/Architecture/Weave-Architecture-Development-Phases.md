@@ -98,7 +98,7 @@
 | 确定性 MessagePack、Manifest 与原子发布 | `ac7e79e`, `d8456d7` | Headless 内容管线测试 | `content-bundle.msgpack`、`content-manifest.json`、发布恢复测试 | advanced_phases | Pass |
 | Manifest 产物长度与 Hash 在运行时加载前校验 | `cabcb66` | Headless 内容管线测试 | 损坏 Definition 在 Registry 构造前拒绝 | advanced_phases | Pass |
 | Graph 文档到最终产物的确定性 | `7e5afdc` | Headless 内容管线测试 | 节点/边重排后的 Definition 与 Manifest 字节一致 | foundation_phases | Pass |
-| Unity GUID 移动稳定性和导出拒绝路径 | `d8456d7`, `7e5afdc` | Unity BatchMode EditMode | `Temp/WeaveEditModeResults-current.xml`，全部测试通过；绑定 JSON 与 Manifest Hash 一致 | foundation_phases | Pass |
+| Unity GUID 移动稳定性和导出拒绝路径 | `d8456d7`, `7e5afdc` | Unity BatchMode EditMode | `Temp/WeaveEditModeResults-final2.xml`，全部测试通过；绑定 JSON 与 Manifest Hash 一致 | foundation_phases | Pass |
 | 专用图元数据与真实物理发布故障恢复 | `1d4e2f7`, `56d07a0` | Headless 内容管线测试 | 重复图元数据拒绝；旧物理发布目录在中断后恢复 | advanced_phases | Pass |
 | 实现命名无计划编号门禁 | `d8456d7` | `./Tools/Verify-ImplementationNaming.ps1` | 命名扫描通过 | coverage_audit | Pass |
 
