@@ -3,6 +3,7 @@
   "rootNamespace": "Weave.ReferenceCombat",
   "references": [
     "Weave.Application",
+    "Weave.Binding",
     "Weave.Contracts",
     "Weave.GameData",
     "Weave.Serialization",
