@@ -58,7 +58,7 @@ namespace Weave.Unity.Bootstrap
                 composition.Register(builder, runtimeProfile);
                 builder.RegisterInstance(runtimeProfile);
                 builder.RegisterInstance(moduleProfile);
-                builder.Register<ModuleHost>(Lifetime.Singleton);
+                builder.RegisterInstance(new ModuleHost());
                 builder.RegisterEntryPoint<BootstrapCoordinator>(Lifetime.Singleton);
             }
             catch (Exception exception)

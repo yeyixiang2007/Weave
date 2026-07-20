@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using UnityEngine;
 using UnityEngine.InputSystem;
 using VContainer.Unity;
 using Weave.Application;
@@ -100,30 +99,6 @@ namespace Weave.Product.Composition
         }
 
         public IReadOnlyList<CommittedEvent<CombatEvent>> ReadCommittedEvents() => _committed;
-    }
-
-    public sealed class ReferenceCombatCueView : MonoBehaviour, IPresentationCueSink<CombatPresentationCue>
-    {
-        public bool HasCue { get; private set; }
-
-        public CombatPresentationCue LastCue { get; private set; }
-
-        public void Present(CombatPresentationCue cue)
-        {
-            HasCue = true;
-            LastCue = cue;
-        }
-
-        private void OnGUI()
-        {
-            if (!HasCue)
-            {
-                return;
-            }
-
-            var content = LastCue.Kind + "  " + LastCue.Magnitude;
-            GUI.Label(new Rect(24f, 24f, 320f, 32f), content);
-        }
     }
 
     public sealed class ReferenceCombatRuntimeCoordinator : IStartable, IDisposable, ITickDebtObserver
