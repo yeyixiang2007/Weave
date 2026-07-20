@@ -1,0 +1,8 @@
+{
+  "name": "Weave.Contracts",
+  "rootNamespace": "Weave.Contracts",
+  "references": [],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}
