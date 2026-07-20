@@ -17,6 +17,22 @@ namespace Weave.Tests
         private static readonly UIScreenKey Overview = new UIScreenKey("combat.overview");
 
         [Test]
+        public void MissingRequiredCapabilityRejectsBackendBeforeOpeningAnyScreen()
+        {
+            var backend = new RecordingBackend();
+            var catalog = new UIScreenCatalog(new[]
+            {
+                new UIScreenDefinition(Overview, new[] { UIBackendCapabilities.BidirectionalLayout })
+            });
+
+            var created = UIRouter.Create(catalog, backend);
+
+            Assert.That(created.IsSuccess, Is.False);
+            Assert.That(created.Error.Code, Is.EqualTo("ui.backend.capability_missing"));
+            Assert.That(backend.OpenCount, Is.Zero);
+        }
+
+        [Test]
         public void CancellingOpenReleasesLateBackendLease()
         {
             var backend = new RecordingBackend();

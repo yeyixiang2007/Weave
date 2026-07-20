@@ -17,6 +17,31 @@ namespace Weave.Tests
         private static readonly LocalizationKey Narrative = new LocalizationKey("combat.narrative");
 
         [Test]
+        public void MissingTranslationUsesDeclaredFallbackAndReportsDiagnostic()
+        {
+            var diagnostics = new RecordingLocalizationDiagnostics();
+            var profile = new LocaleTextProfile(
+                English,
+                WritingDirection.LeftToRight,
+                new[] { new FontResourceId("fonts.latin") });
+            var adapter = new DictionaryLocalizationAdapter(
+                English,
+                new[] { profile },
+                Array.Empty<LocalizationEntry>(),
+                diagnostics);
+
+            var resolved = adapter.Resolve(
+                English,
+                new LocalizationRequest(Narrative, fallbackText: "Readable fallback"));
+
+            Assert.That(resolved.Value, Is.EqualTo("Readable fallback"));
+            Assert.That(resolved.UsedFallback, Is.True);
+            Assert.That(diagnostics.Items, Has.Count.EqualTo(1));
+            Assert.That(diagnostics.Items[0].Kind, Is.EqualTo(LocalizationDiagnosticKind.TranslationMissing));
+            Assert.That(diagnostics.Items[0].Key, Is.EqualTo(Narrative));
+        }
+
+        [Test]
         public void ReplacingLocalizationAdapterPublishesNewLongRtlTextProfile()
         {
             var original = CreateAdapter(English, "A calm harbor");
@@ -219,6 +244,16 @@ namespace Weave.Tests
                 cancellationToken.ThrowIfCancellationRequested();
                 _selection = selection;
                 return Task.CompletedTask;
+            }
+        }
+
+        private sealed class RecordingLocalizationDiagnostics : ILocalizationDiagnostics
+        {
+            public List<LocalizationDiagnostic> Items { get; } = new List<LocalizationDiagnostic>();
+
+            public void Report(LocalizationDiagnostic diagnostic)
+            {
+                Items.Add(diagnostic);
             }
         }
 
