@@ -2,9 +2,9 @@
 
 ## Scope
 
-Platform Skeleton and Stable Protocols provides engine-independent contracts, module profile validation, explicit lifecycle ownership, bounded startup diagnostics, ordered local messaging, and a pure C# test composition.
+The deterministic rules closure provides a pure C# reference combat path through Application commands, immutable GameData, a narrow Simulation host, product-owned status effects, snapshots, MessagePack replay, and Headless verification.
 
-Binding, Integration Event Bus, persistence, resources, telemetry, networking, and rule-state commit isolation are outside this delivery.
+Authoring, content compilation, persistence, resources, networking, and a general-purpose Simulation framework remain outside this delivery. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
 
 ## Change Evidence
 
@@ -15,35 +15,91 @@ Binding, Integration Event Bus, persistence, resources, telemetry, networking, a
 | `e383997` | Ordered messaging and scoped subscription ownership | `MessagingVerificationTests` |
 | `c72a067` | Pure C# profile composition and startup diagnostics | `TestCompositionTests` |
 | `ecddea7` | Result, exception, and cancellation separation | `PlatformProtocolTests.FailureExceptionAndCancellationRemainDistinct` |
+| `0029b45` | Idempotent Application command dispatch and session coordination | `ApplicationVerificationTests` |
+| `67b69bb` | Immutable definitions and execution-time GameData version gate | `GameDataVerificationTests` |
+| `aa70059` | Fixed-tick Simulation, snapshots, state hash, debt, synchronization, and replay | `SimulationReplayVerificationTests` |
+| `3def377` | Explicit MessagePack AOT formatter and Unity runtime dependencies | `SimulationReplayVerificationTests.ReplayUsesRegisteredAotFormatterWithoutDynamicFallback` |
+| `2cf6f84` | Reference combat status effects, Headless runner, replay fixtures, and extension RuleSet | `ReferenceCombatVerificationTests` |
+| `ae6e413` | Captured aggregate state rejects background mutation | `ReferenceCombatVerificationTests.CapturedCombatantRejectsBackgroundMutation` |
+| `896a9e2` | Application programming failures remain exceptions | `ApplicationVerificationTests.UnexpectedCommandHandlerFailureRemainsAnException` |
+
+## Fixed Demonstration
+
+| Dimension | Value |
+|---|---|
+| Release | `release.reference` |
+| RuleSet | `ruleset.reference-combat` |
+| GameData | `gamedata.reference-combat` |
+| Seed | `12648430` (`0xC0FFEE`) |
+| Command | `ce6bc185-0df3-4e22-b196-487920e28a90`, `strike.reference-combat` |
+| Golden replay | `Assets/Weave.ReferenceCombat/Tests/Fixtures/reference-combat-golden.msgpack` |
+| Archived replay | `Assets/Weave.ReferenceCombat/Tests/Fixtures/reference-combat-archived.msgpack` |
+| Saved failing seed | `Assets/Weave.ReferenceCombat/Tests/Fixtures/recursive-budget.seed` |
 
 ## Verification Baseline
 
 | Gate | Command or Evidence | Result |
 |---|---|---|
-| Headless contracts | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release` | Pass, nineteen tests |
-| Unity EditMode contracts | `Build/platform-test-results.xml` | Pass, nineteen tests |
-| Unity compilation | `Build/platform-unity-tests.log` | Pass, Unity `2022.3.62f3c1`, C# `9.0` |
+| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, sixty-two tests |
+| Unity EditMode | `Build/rules-test-results.xml` | Pass, sixty-two tests |
+| Unity compilation | `Build/rules-unity-tests.log` | Pass, Unity `2022.3.62f3c1`, C# `9.0` |
 | Implementation naming | `Tools/Verify-ImplementationNaming.ps1` | Pass |
 | Engine dependency boundary | `ArchitectureBoundaryTests.EngineIndependentSourcesAvoidUnityDependencies` | Pass |
 | Assembly dependency boundary | `ArchitectureBoundaryTests.RuntimeAssemblyDefinitionsExcludeEngineReferences` | Pass |
-| Metadata integrity | Unique package `.meta` GUID scan and asmdef JSON parse | Pass |
+| Replay serialization policy | Explicit `ReplayDocumentFormatter`; no dynamic type fallback | Pass |
+| Metadata integrity | Unique package and product `.meta` GUID scan with asmdef JSON parse | Pass |
+| Independent combinations | Reordered definitions and handlers, uneven frame deltas, duplicate command, recursive effect, background writes, missing GameData, archived fixture | Pass |
+
+## Test Coverage
+
+| Test Domain | Disposition | Evidence |
+|---|---|---|
+| Domain unit | Pass | `ModifierPipelineUsesDeclaredStageOrderAndStableKeys`; `RecursiveEffectBudgetRejectsWithoutPartialCommit` |
+| Simulation scenario | Pass | `FrameDeltaPartitionDoesNotChangeCanonicalOutcome`; `RuntimeHandlerFailureDoesNotRollbackOrRedeliverCommittedEvents` |
+| Headless and Seed Explorer | Pass | `FixedEvidenceCarriesPinnedVersionsSeedCommandAndContent`; `SavedRecursiveSeedReproducesBudgetRejection` |
+| Replay | Pass | `GoldenReplayFixtureLoadsFromDiskAndReachesRecordedHash`; `ArchivedReplayVersionIsRejected` |
 
 ## Quality Coverage
 
-| Scenario | Disposition | Stable Contract | Evidence | Commit | Verifier | Closure Target |
-|---|---|---|---|---|---|---|
-| QS-27 | Pass | Core composition has no Unity container dependency | `TestCompositionTests.ProfileRunsWithoutAnEngineContainer` | `c72a067` | Independent Verifier | Complete |
-| QS-28 | Contract Baseline | Envelopes and handlers use explicit stable ordering keys | `MessagingVerificationTests.DomainDispatchUsesEnvelopeAndHandlerStableOrder` | `e383997` | Independent Verifier | Deterministic Rules Closure |
-| QS-29 | Contract Baseline | Runtime handlers continue after ordinary failures and report ordered failure details | `MessagingVerificationTests.RuntimeDispatchAggregatesFailuresAfterHealthyHandlersRun` | `e383997` | Independent Verifier | Deterministic Rules Closure |
-| QS-36 | Pass | Messaging registries remain internal and tests consume public contracts | `MessagingVerificationTests.MessagingRegistriesRemainOutsideThePublicContract` | `e383997` | Independent Verifier | Complete |
-| QS-37 | Pass | Expected failure, programming error, and cancellation remain distinct | `PlatformProtocolTests.FailureExceptionAndCancellationRemainDistinct`; `ModuleVerificationTests.StartupCancellationDisposesCreatedModulesInReverseDependencyOrder` | `ecddea7`, `6ee8887` | Independent Verifier | Complete |
-| QS-38 | Pass | Strong identifiers expose no implicit cross-type conversion | `PlatformProtocolTests.StrongIdentifiersDoNotExposeCrossTypeConversions` | `ee5d061` | Independent Verifier | Complete |
-| QS-40 | Pass | Rejected profiles produce bounded structured startup diagnostics with version context | `TestCompositionTests.RejectedProfileProducesBufferedStartupDiagnostics`; `PlatformProtocolTests.BootstrapDiagnosticsRemainBoundedAndFlushInOrder` | `c72a067`, `ee5d061` | Independent Verifier | Complete |
-| QS-41 | Pass | Shared sources compile under the declared C# baseline in Headless and Unity hosts | Headless and Unity verification baseline | `c72a067` | Independent Verifier | Complete |
-| QS-42 | Deferred | Thread ownership and explicit synchronization points require a real rule-state writer | No platform placeholder was introduced | Not applicable | Rules Runtime owner | Deterministic Rules Closure |
+| Scenario | Disposition | Stable Contract | Evidence | Verifier |
+|---|---|---|---|---|
+| QS-01 | Pass | A Buff combat completes without Unity dependencies | `FixedEvidenceCarriesPinnedVersionsSeedCommandAndContent` | Independent Verifier |
+| QS-02 | Pass | Pinned versions, Seed, commands, event history, and final hash replay identically | `GoldenReplayFixtureLoadsFromDiskAndReachesRecordedHash` | Independent Verifier |
+| QS-04 | Pass | An independent product RuleSet is added without modifying reference combat internals | `IndependentRuleSetRunsWithoutCombatStatusEffectTypes` | Independent Verifier |
+| QS-10 | Pass | Recursive effects stop at a declared budget and leave authoritative state unchanged | `RecursiveEffectBudgetRejectsWithoutPartialCommit`; saved failing Seed | Independent Verifier |
+| QS-12 | Pass | Replay evidence identifies Release, RuleSet, GameData, Seed, and Command | Fixed demonstration and golden replay | Independent Verifier |
+| QS-27 | Pass | Core composition has no Unity container dependency | `TestCompositionTests.ProfileRunsWithoutAnEngineContainer` | Independent Verifier |
+| QS-28 | Pass | Rule events and handlers use stable ordering independent of registration order | `ContentInsertionOrderDoesNotChangeCanonicalOutcome`; independent mixed handler order | Independent Verifier |
+| QS-29 | Pass | Non-authoritative handler failures occur after commit and do not roll back or redeliver state | `RuntimeHandlerFailureDoesNotRollbackOrRedeliverCommittedEvents` | Independent Verifier |
+| QS-34 | Pass | Equivalent input and frame partitioning produce the same authoritative hash | `FrameDeltaPartitionDoesNotChangeCanonicalOutcome`; replay golden | Independent Verifier |
+| QS-36 | Pass | Messaging registries remain internal and tests consume public contracts | `MessagingVerificationTests.MessagingRegistriesRemainOutsideThePublicContract` | Independent Verifier |
+| QS-37 | Pass | Business rejection returns stable Result/Error while programming failures remain exceptions | `RejectedCommandUsesStableErrorWithoutCommitOrReplay`; `UnexpectedCommandHandlerFailureRemainsAnException` | Independent Verifier |
+| QS-38 | Pass | Strong identifiers expose no implicit cross-type conversion | `PlatformProtocolTests.StrongIdentifiersDoNotExposeCrossTypeConversions` | Independent Verifier |
+| QS-39 | Pass | Frame catch-up is bounded and preserves observable Tick Debt | `SimulationReplayVerificationTests.FrameBudgetRetainsAuthoritativeTickDebt` | Independent Verifier |
+| QS-40 | Pass | Startup diagnostics remain bounded and versioned | `TestCompositionTests.RejectedProfileProducesBufferedStartupDiagnostics` | Independent Verifier |
+| QS-41 | Pass | Shared sources compile under the declared Headless and Unity language baseline | Headless and Unity verification baseline | Independent Verifier |
+| QS-42 | Pass | Aggregate writes are owner-thread only and background results enter at a synchronization point | `CapturedCombatantRejectsBackgroundMutation`; `BackgroundResultAppearsOnlyAtSynchronizationPoint` | Independent Verifier |
+
+## Decision Conformance
+
+| Decision | Disposition | Evidence |
+|---|---|---|
+| ADR-006 | Pass | Fixed tick, explicit Seed, named random streams, stable scheduling, bounded catch-up, snapshots, state hash, and MessagePack replay are implemented in pure C# |
+
+## Risk Status
+
+| Risk | Status | Evidence |
+|---|---|---|
+| R-05 | Mitigated | Reference combat and Beacon have separate RuleSet implementations; Simulation contains no product type branches |
+| R-06 | Mitigated | Effect operation and recursion budgets produce diagnostics and draft rollback; failing Seed is preserved |
+| R-10 | Mitigated | Stable sort keys, integer authoritative values, reordered containers, uneven frame deltas, golden replay, and state hashes are verified |
+| R-17 | Mitigated | Headless owns settlement; runtime handlers consume committed events and cannot control authoritative progress |
+| R-28 | Mitigated | Commands use Application dispatch, rule events use deterministic product dispatch, and runtime failures use isolated consumer semantics |
+| R-42 | Mitigated | Frame catch-up is capped and Tick Debt remains observable until recovered |
+| R-45 | Mitigated | Host, Aggregate, Entity, and Effect mutations enforce owner-thread writes; background data enters only at synchronization points |
 
 ## Contract Boundaries
 
-QS-28 does not claim authoritative state commit ordering or state-hash stability. QS-29 does not claim isolation between committed authoritative state and non-authoritative consumers. Those guarantees require the real rule-state writer and are assigned to Deterministic Rules Closure.
+Snapshots capture immutable authoritative product state and its hash. This delivery does not claim resumable rollback from a snapshot because command receipt state, scheduler contents, and random stream state are not restored by `SnapshotStore`.
 
-QS-42 remains deferred because this delivery has no aggregate writer or background adapter result entering rule state. Introducing a scheduler placeholder would not provide valid evidence.
+The base determinism contract is scoped to the declared Headless and Unity compatibility matrix. It does not claim lockstep networking, cross-architecture floating-point equivalence, or Unity Physics determinism.
