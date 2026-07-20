@@ -181,10 +181,9 @@ namespace Weave.Tests
         [Test]
         public void ReplayUsesRegisteredAotFormatterWithoutDynamicFallback()
         {
-            var resolver = ReplayMessagePackResolver.Options.Resolver;
-
-            Assert.That(resolver.GetFormatter<ReplayDocument>(), Is.Not.Null);
-            Assert.That(resolver.GetFormatter<object>(), Is.Null);
+            Assert.That(ReplaySerializationPolicy.HasExplicitFormatter(typeof(ReplayDocument)), Is.True);
+            Assert.That(ReplaySerializationPolicy.HasExplicitFormatter(typeof(object)), Is.False);
+            Assert.That(ReplaySerializationPolicy.AllowsDynamicTypes, Is.False);
         }
 
         private static SimulationHost<DuelState, ScoreCommand> CreateHost(int frameTickBudget = 8)

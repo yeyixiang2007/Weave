@@ -8,7 +8,7 @@ using Weave.Contracts;
 
 namespace Weave.Replay
 {
-    public sealed class ReplayMessagePackResolver : IFormatterResolver
+    internal sealed class ReplayMessagePackResolver : IFormatterResolver
     {
         private const string Format = "weave.replay.messagepack";
         private static readonly ReplayMessagePackResolver Instance = new ReplayMessagePackResolver();
@@ -18,7 +18,7 @@ namespace Weave.Replay
         {
         }
 
-        public static MessagePackSerializerOptions Options { get; } =
+        internal static MessagePackSerializerOptions Options { get; } =
             MessagePackSerializerOptions.Standard.WithResolver(Instance);
 
         public IMessagePackFormatter<T>? GetFormatter<T>()
@@ -343,6 +343,21 @@ namespace Weave.Replay
             }
 
             return value;
+        }
+    }
+
+    public static class ReplaySerializationPolicy
+    {
+        public static bool AllowsDynamicTypes => false;
+
+        public static bool HasExplicitFormatter(Type runtimeType)
+        {
+            if (runtimeType == null)
+            {
+                throw new ArgumentNullException(nameof(runtimeType));
+            }
+
+            return runtimeType == typeof(ReplayDocument);
         }
     }
 }
