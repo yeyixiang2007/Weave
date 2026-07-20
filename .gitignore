@@ -1,0 +1,49 @@
+# Unity generated directories
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Build output
+/[Bb]uild/
+/[Bb]uilds/
+/bin/
+**/[Bb]in/
+**/[Oo]bj/
+
+# Unity-generated IDE project files
+/*.csproj
+/*.sln
+/*.suo
+/*.tmp
+/*.user
+/*.userprefs
+/*.pidb
+/*.booproj
+/*.svd
+/*.pdb
+/*.mdb
+/*.opendb
+/*.VC.db
+
+# IDE and editor settings
+/.vs/
+/.vscode/
+/.idea/
+*.sln.iml
+/.weave-mermaid-render/
+
+# Crash reports and diagnostics
+sysinfo.txt
+crashlytics-build.properties
+
+# Asset Store tools
+/[Aa]ssets/AssetStoreTools*
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
