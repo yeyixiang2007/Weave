@@ -157,6 +157,17 @@ namespace Weave.Tests
             Assert.That(handler.InvocationCount, Is.EqualTo(1));
         }
 
+        [Test]
+        public void UnexpectedCommandHandlerFailureRemainsAnException()
+        {
+            var dispatcher = new CommandDispatcher();
+            dispatcher.Register(new ThrowingCommandHandler());
+
+            Assert.That(
+                () => dispatcher.Dispatch(CreateCommand("unexpected-failure")),
+                Throws.TypeOf<InvalidOperationException>());
+        }
+
         private static BattleCommand CreateCommand(string idempotencyKey)
         {
             return new BattleCommand(new CommandMetadata(
@@ -191,6 +202,14 @@ namespace Weave.Tests
             {
                 InvocationCount++;
                 return _result;
+            }
+        }
+
+        private sealed class ThrowingCommandHandler : ICommandHandler<BattleCommand>
+        {
+            public Result Handle(BattleCommand command, CancellationToken cancellationToken)
+            {
+                throw new InvalidOperationException("Command handler invariant failed.");
             }
         }
 
