@@ -22,6 +22,7 @@ Authoring, content compilation, persistence, resources, networking, and a genera
 | `2cf6f84` | Reference combat status effects, Headless runner, replay fixtures, and extension RuleSet | `ReferenceCombatVerificationTests` |
 | `ae6e413` | Captured aggregate state rejects background mutation | `ReferenceCombatVerificationTests.CapturedCombatantRejectsBackgroundMutation` |
 | `896a9e2` | Application programming failures remain exceptions | `ApplicationVerificationTests.UnexpectedCommandHandlerFailureRemainsAnException` |
+| `7913141` | Failing Seeds are minimized and persisted by the Headless TestKit | `ReferenceCombatVerificationTests.SeedExplorerMinimizesAndSavesFailureFixture` |
 
 ## Fixed Demonstration
 
@@ -40,8 +41,8 @@ Authoring, content compilation, persistence, resources, networking, and a genera
 
 | Gate | Command or Evidence | Result |
 |---|---|---|
-| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, sixty-two tests |
-| Unity EditMode | `Build/rules-test-results.xml` | Pass, sixty-two tests |
+| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, sixty-three tests |
+| Unity EditMode | `Build/rules-test-results.xml` | Pass, sixty-three tests |
 | Unity compilation | `Build/rules-unity-tests.log` | Pass, Unity `2022.3.62f3c1`, C# `9.0` |
 | Implementation naming | `Tools/Verify-ImplementationNaming.ps1` | Pass |
 | Engine dependency boundary | `ArchitectureBoundaryTests.EngineIndependentSourcesAvoidUnityDependencies` | Pass |
@@ -56,7 +57,7 @@ Authoring, content compilation, persistence, resources, networking, and a genera
 |---|---|---|
 | Domain unit | Pass | `ModifierPipelineUsesDeclaredStageOrderAndStableKeys`; `RecursiveEffectBudgetRejectsWithoutPartialCommit` |
 | Simulation scenario | Pass | `FrameDeltaPartitionDoesNotChangeCanonicalOutcome`; `RuntimeHandlerFailureDoesNotRollbackOrRedeliverCommittedEvents` |
-| Headless and Seed Explorer | Pass | `FixedEvidenceCarriesPinnedVersionsSeedCommandAndContent`; `SavedRecursiveSeedReproducesBudgetRejection` |
+| Headless and Seed Explorer | Pass | `FixedEvidenceCarriesPinnedVersionsSeedCommandAndContent`; `SavedRecursiveSeedReproducesBudgetRejection`; `SeedExplorerMinimizesAndSavesFailureFixture` |
 | Replay | Pass | `GoldenReplayFixtureLoadsFromDiskAndReachesRecordedHash`; `ArchivedReplayVersionIsRejected` |
 
 ## Quality Coverage
