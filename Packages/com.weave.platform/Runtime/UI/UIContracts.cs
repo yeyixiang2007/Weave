@@ -130,6 +130,79 @@ namespace Weave.UI
         UIScreenKey Screen { get; }
     }
 
+    public interface IUIScreenNavigationLease : IUIScreenLease
+    {
+        Task<Result> EnterAsync(CancellationToken cancellationToken);
+
+        Task<Result> ExitAsync(CancellationToken cancellationToken);
+
+        void SetInputBlocked(bool isBlocked);
+
+        void RememberFocus();
+
+        void RestoreFocus();
+    }
+
+    public enum UIRoutePresencePolicy
+    {
+        Allow,
+        Reject
+    }
+
+    public enum UIScreenPresentation
+    {
+        Page,
+        Modal
+    }
+
+    public enum UIScreenLifecycle
+    {
+        Opening,
+        Entering,
+        Active,
+        Exiting,
+        Suspended,
+        Disposed
+    }
+
+    public sealed class UIScreenDiagnostic
+    {
+        public UIScreenDiagnostic(
+            UIScreenKey screen,
+            UIScreenPresentation presentation,
+            UIScreenLifecycle lifecycle)
+        {
+            Screen = screen;
+            Presentation = presentation;
+            Lifecycle = lifecycle;
+        }
+
+        public UIScreenKey Screen { get; }
+
+        public UIScreenPresentation Presentation { get; }
+
+        public UIScreenLifecycle Lifecycle { get; }
+    }
+
+    public sealed class UINavigationDiagnostics
+    {
+        public UINavigationDiagnostics(
+            IReadOnlyList<UIScreenDiagnostic> pages,
+            IReadOnlyList<UIScreenDiagnostic> modals)
+        {
+            Pages = pages ?? throw new ArgumentNullException(nameof(pages));
+            Modals = modals ?? throw new ArgumentNullException(nameof(modals));
+        }
+
+        public IReadOnlyList<UIScreenDiagnostic> Pages { get; }
+
+        public IReadOnlyList<UIScreenDiagnostic> Modals { get; }
+
+        public UIScreenDiagnostic? CurrentPage => Pages.Count == 0 ? null : Pages[Pages.Count - 1];
+
+        public UIScreenDiagnostic? CurrentModal => Modals.Count == 0 ? null : Modals[Modals.Count - 1];
+    }
+
     public interface IUIScreenBackend
     {
         UIBackendDescriptor Descriptor { get; }

@@ -117,5 +117,23 @@ namespace Weave.UI
             ErrorCategory.Unavailable,
             $"Screen '{screen}' cannot be opened after the router has shut down.",
             false);
+
+        public static Error DuplicateRoute(UIScreenKey screen, UIScreenPresentation presentation) => new Error(
+            "ui.route.already_present",
+            ErrorCategory.Conflict,
+            $"{presentation} route '{screen}' is already present.",
+            false);
+
+        public static Error EmptyStack(UIScreenPresentation presentation) => new Error(
+            "ui.navigation.empty",
+            ErrorCategory.NotFound,
+            $"The {presentation} stack is empty.",
+            false);
+
+        public static Error LifecycleFailed(UIScreenKey screen, string activity, string reason) => new Error(
+            "ui.screen.lifecycle_failed",
+            ErrorCategory.Unavailable,
+            $"Screen '{screen}' could not {activity}: {reason}",
+            true);
     }
 }

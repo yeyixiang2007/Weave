@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Weave.Kernel;
@@ -10,14 +11,15 @@ namespace Weave.UI
     public sealed class UIRouter : IDisposable
     {
         private readonly UIScreenCatalog _screens;
-        private readonly SemaphoreSlim _transition = new SemaphoreSlim(1, 1);
+        private readonly SemaphoreSlim _navigation = new SemaphoreSlim(1, 1);
         private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
         private readonly CancellationToken _lifetimeToken;
         private readonly object _stateGate = new object();
+        private readonly List<NavigationEntry> _pages = new List<NavigationEntry>();
+        private readonly List<NavigationEntry> _modals = new List<NavigationEntry>();
         private IUIScreenBackend _backend;
-        private UIScreenScope? _activeScope;
-        private IUIScreenLease? _activeLease;
-        private CancellationTokenSource? _pendingOpen;
+        private CancellationTokenSource? _activeOperation;
+        private long _navigationEpoch;
         private bool _isDisposed;
 
         private UIRouter(UIScreenCatalog screens, IUIScreenBackend backend)
@@ -33,7 +35,7 @@ namespace Weave.UI
             {
                 lock (_stateGate)
                 {
-                    return _activeLease?.Screen;
+                    return _pages.Count == 0 ? null : _pages[_pages.Count - 1].Lease.Screen;
                 }
             }
         }
@@ -45,6 +47,17 @@ namespace Weave.UI
                 lock (_stateGate)
                 {
                     return _backend.Descriptor;
+                }
+            }
+        }
+
+        public UINavigationDiagnostics Diagnostics
+        {
+            get
+            {
+                lock (_stateGate)
+                {
+                    return new UINavigationDiagnostics(Snapshot(_pages), Snapshot(_modals));
                 }
             }
         }
@@ -62,143 +75,95 @@ namespace Weave.UI
                 : Result<UIRouter>.Failure(validation.Error);
         }
 
-        public async Task<Result> OpenAsync(
+        public Task<Result> OpenAsync(UIScreenRequest request, CancellationToken cancellationToken = default)
+        {
+            return ReplaceAsync(request, UIRoutePresencePolicy.Allow, cancellationToken);
+        }
+
+        public Task<Result> PushAsync(
             UIScreenRequest request,
+            UIRoutePresencePolicy presencePolicy,
             CancellationToken cancellationToken = default)
         {
-            if (request == null)
+            return AddAsync(request, presencePolicy, UIScreenPresentation.Page, replaceCurrent: false, cancellationToken);
+        }
+
+        public Task<Result> ReplaceAsync(
+            UIScreenRequest request,
+            UIRoutePresencePolicy presencePolicy,
+            CancellationToken cancellationToken = default)
+        {
+            return AddAsync(request, presencePolicy, UIScreenPresentation.Page, replaceCurrent: true, cancellationToken);
+        }
+
+        public Task<Result> ShowModalAsync(
+            UIScreenRequest request,
+            UIRoutePresencePolicy presencePolicy,
+            CancellationToken cancellationToken = default)
+        {
+            return AddAsync(request, presencePolicy, UIScreenPresentation.Modal, replaceCurrent: false, cancellationToken);
+        }
+
+        public Task<Result> PopAsync(CancellationToken cancellationToken = default)
+        {
+            return RemoveTopAsync(UIScreenPresentation.Page, cancellationToken);
+        }
+
+        public Task<Result> CloseModalAsync(CancellationToken cancellationToken = default)
+        {
+            return RemoveTopAsync(UIScreenPresentation.Modal, cancellationToken);
+        }
+
+        public Task<Result> HandleBackAsync(CancellationToken cancellationToken = default)
+        {
+            lock (_stateGate)
             {
-                throw new ArgumentNullException(nameof(request));
+                return _modals.Count > 0
+                    ? CloseModalAsync(cancellationToken)
+                    : PopAsync(cancellationToken);
+            }
+        }
+
+        public async Task<Result> ResetAsync(CancellationToken cancellationToken = default)
+        {
+            var operation = CreateOperation(cancellationToken);
+            try
+            {
+                await _navigation.WaitAsync(operation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                operation.Dispose();
+                return CancellationResult(default);
             }
 
-            if (!_screens.TryGet(request.Screen, out var definition))
+            SetActiveOperation(operation);
+            try
             {
-                return Result.Failure(UIRouterErrors.ScreenNotRegistered(request.Screen));
+                List<NavigationEntry> pages;
+                List<NavigationEntry> modals;
+                lock (_stateGate)
+                {
+                    if (_isDisposed)
+                    {
+                        return Result.Failure(UIRouterErrors.RouterDisposed(default));
+                    }
+
+                    pages = new List<NavigationEntry>(_pages);
+                    modals = new List<NavigationEntry>(_modals);
+                    _pages.Clear();
+                    _modals.Clear();
+                }
+
+                var modalRelease = await ReleaseEntriesAsync(modals, operation.Token);
+                var pageRelease = await ReleaseEntriesAsync(pages, operation.Token);
+                return !modalRelease.IsSuccess ? modalRelease : pageRelease;
             }
-
-            var pendingOpen = ReplacePendingOpen();
-            if (pendingOpen == null)
+            finally
             {
-                return Result.Failure(UIRouterErrors.RouterDisposed(request.Screen));
-            }
-
-            using (var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken,
-                pendingOpen.Token,
-                _lifetimeToken))
-            {
-                try
-                {
-                    await _transition.WaitAsync(linkedCancellation.Token);
-                }
-                catch (OperationCanceledException)
-                {
-                    ClearPendingOpen(pendingOpen);
-                    return CancellationResult(request.Screen);
-                }
-
-                try
-                {
-                    if (IsDisposed())
-                    {
-                        return Result.Failure(UIRouterErrors.RouterDisposed(request.Screen));
-                    }
-
-                    IUIScreenBackend backend;
-                    lock (_stateGate)
-                    {
-                        backend = _backend;
-                    }
-
-                    foreach (var capability in definition.RequiredCapabilities)
-                    {
-                        if (!backend.Descriptor.Supports(capability))
-                        {
-                            return Result.Failure(UIRouterErrors.UnsupportedCapability(
-                                backend.Descriptor.Name,
-                                request.Screen,
-                                capability));
-                        }
-                    }
-
-                    var scope = new UIScreenScope();
-                    Task<Result<IUIScreenLease>> openTask;
-                    try
-                    {
-                        openTask = backend.OpenAsync(request, scope, linkedCancellation.Token);
-                        if (openTask == null)
-                        {
-                            scope.Dispose();
-                            return Result.Failure(UIRouterErrors.OpenFailed(request.Screen, "The backend returned no operation."));
-                        }
-                    }
-                    catch (Exception exception)
-                    {
-                        scope.Dispose();
-                        return Result.Failure(UIRouterErrors.OpenFailed(request.Screen, exception.Message));
-                    }
-
-                    var cancellationTask = Task.Delay(Timeout.InfiniteTimeSpan, linkedCancellation.Token);
-                    var completed = await Task.WhenAny(openTask, cancellationTask);
-                    if (completed != openTask)
-                    {
-                        scope.Dispose();
-                        _ = ReleaseLateOpenAsync(openTask);
-                        return CancellationResult(request.Screen);
-                    }
-
-                    Result<IUIScreenLease> opened;
-                    try
-                    {
-                        opened = await openTask;
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        scope.Dispose();
-                        return CancellationResult(request.Screen);
-                    }
-                    catch (Exception exception)
-                    {
-                        scope.Dispose();
-                        return Result.Failure(UIRouterErrors.OpenFailed(request.Screen, exception.Message));
-                    }
-
-                    if (!opened.IsSuccess)
-                    {
-                        scope.Dispose();
-                        return Result.Failure(opened.Error);
-                    }
-
-                    var lease = opened.Value;
-                    if (lease == null)
-                    {
-                        scope.Dispose();
-                        return Result.Failure(UIRouterErrors.OpenFailed(request.Screen, "The backend returned no screen lease."));
-                    }
-
-                    if (!lease.Screen.Equals(request.Screen))
-                    {
-                        lease.Dispose();
-                        scope.Dispose();
-                        return Result.Failure(UIRouterErrors.OpenFailed(request.Screen, "The backend returned a lease for a different screen."));
-                    }
-
-                    if (linkedCancellation.IsCancellationRequested
-                        || !TryReplaceActive(scope, lease, out var previousScope, out var previousLease))
-                    {
-                        lease.Dispose();
-                        scope.Dispose();
-                        return CancellationResult(request.Screen);
-                    }
-
-                    DisposeScreen(previousScope, previousLease);
-                    return Result.Success();
-                }
-                finally
-                {
-                    ClearPendingOpen(pendingOpen);
-                    _transition.Release();
-                }
+                ClearActiveOperation(operation);
+                operation.Dispose();
+                _navigation.Release();
             }
         }
 
@@ -212,20 +177,20 @@ namespace Weave.UI
                 return validation;
             }
 
-            CancelPendingOpen();
+            CancelActiveOperation();
             try
             {
-                await _transition.WaitAsync(cancellationToken);
+                await _navigation.WaitAsync(cancellationToken);
             }
             catch (OperationCanceledException)
             {
-                return Result.Failure(UIRouterErrors.OpenCancelled(ActiveScreen ?? default));
+                return CancellationResult(default);
             }
 
             try
             {
-                UIScreenScope? scope;
-                IUIScreenLease? lease;
+                List<NavigationEntry> pages;
+                List<NavigationEntry> modals;
                 lock (_stateGate)
                 {
                     if (_isDisposed)
@@ -234,35 +199,38 @@ namespace Weave.UI
                     }
 
                     _backend = backend;
-                    scope = _activeScope;
-                    lease = _activeLease;
-                    _activeScope = null;
-                    _activeLease = null;
+                    pages = new List<NavigationEntry>(_pages);
+                    modals = new List<NavigationEntry>(_modals);
+                    _pages.Clear();
+                    _modals.Clear();
                 }
 
-                DisposeScreen(scope, lease);
-                return Result.Success();
+                var modalRelease = await ReleaseEntriesAsync(modals, cancellationToken);
+                var pageRelease = await ReleaseEntriesAsync(pages, cancellationToken);
+                return !modalRelease.IsSuccess ? modalRelease : pageRelease;
             }
             finally
             {
-                _transition.Release();
+                _navigation.Release();
             }
         }
 
         public void Close()
         {
-            CancelPendingOpen();
-            UIScreenScope? scope;
-            IUIScreenLease? lease;
+            CancelActiveOperation();
+            List<NavigationEntry> pages;
+            List<NavigationEntry> modals;
             lock (_stateGate)
             {
-                scope = _activeScope;
-                lease = _activeLease;
-                _activeScope = null;
-                _activeLease = null;
+                _navigationEpoch++;
+                pages = new List<NavigationEntry>(_pages);
+                modals = new List<NavigationEntry>(_modals);
+                _pages.Clear();
+                _modals.Clear();
             }
 
-            DisposeScreen(scope, lease);
+            ReleaseEntries(modals);
+            ReleaseEntries(pages);
         }
 
         public void Dispose()
@@ -279,97 +247,567 @@ namespace Weave.UI
 
             _lifetime.Cancel();
             Close();
+            _lifetime.Dispose();
         }
 
-        private CancellationTokenSource? ReplacePendingOpen()
+        private async Task<Result> AddAsync(
+            UIScreenRequest request,
+            UIRoutePresencePolicy presencePolicy,
+            UIScreenPresentation presentation,
+            bool replaceCurrent,
+            CancellationToken cancellationToken)
         {
-            CancellationTokenSource? previousOpen;
-            CancellationTokenSource pendingOpen;
-            lock (_stateGate)
+            if (request == null)
             {
-                if (_isDisposed)
+                throw new ArgumentNullException(nameof(request));
+            }
+
+            if (!_screens.TryGet(request.Screen, out var definition))
+            {
+                return Result.Failure(UIRouterErrors.ScreenNotRegistered(request.Screen));
+            }
+
+            var operation = CreateOperation(cancellationToken);
+            try
+            {
+                await _navigation.WaitAsync(operation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                operation.Dispose();
+                return CancellationResult(request.Screen);
+            }
+
+            SetActiveOperation(operation);
+            try
+            {
+                IUIScreenBackend backend;
+                List<NavigationEntry> stack;
+                NavigationEntry? previous;
+                NavigationEntry? focusOwner;
+                long navigationEpoch;
+                lock (_stateGate)
                 {
-                    return null;
+                    if (_isDisposed)
+                    {
+                        return Result.Failure(UIRouterErrors.RouterDisposed(request.Screen));
+                    }
+
+                    backend = _backend;
+                    navigationEpoch = _navigationEpoch;
+                    stack = presentation == UIScreenPresentation.Page ? _pages : _modals;
+                    if (presencePolicy == UIRoutePresencePolicy.Reject && Contains(stack, request.Screen))
+                    {
+                        return Result.Failure(UIRouterErrors.DuplicateRoute(request.Screen, presentation));
+                    }
+
+                    previous = stack.Count == 0 ? null : stack[stack.Count - 1];
+                    focusOwner = replaceCurrent
+                        ? null
+                        : presentation == UIScreenPresentation.Modal
+                            ? previous ?? CurrentPageEntryUnsafe()
+                            : previous;
                 }
 
-                previousOpen = _pendingOpen;
-                pendingOpen = new CancellationTokenSource();
-                _pendingOpen = pendingOpen;
-            }
+                RememberFocus(focusOwner);
 
-            Cancel(previousOpen);
-            return pendingOpen;
-        }
-
-        private void CancelPendingOpen()
-        {
-            CancellationTokenSource? pendingOpen;
-            lock (_stateGate)
-            {
-                pendingOpen = _pendingOpen;
-                _pendingOpen = null;
-            }
-
-            Cancel(pendingOpen);
-        }
-
-        private void ClearPendingOpen(CancellationTokenSource pendingOpen)
-        {
-            lock (_stateGate)
-            {
-                if (ReferenceEquals(_pendingOpen, pendingOpen))
+                foreach (var capability in definition.RequiredCapabilities)
                 {
-                    _pendingOpen = null;
+                    if (!backend.Descriptor.Supports(capability))
+                    {
+                        return Result.Failure(UIRouterErrors.UnsupportedCapability(
+                            backend.Descriptor.Name,
+                            request.Screen,
+                            capability));
+                    }
+                }
+
+                var opened = await OpenEntryAsync(backend, request, presentation, operation.Token);
+                if (!opened.IsSuccess)
+                {
+                    return Result.Failure(opened.Error);
+                }
+
+                var entry = opened.Value;
+                var entered = await EnterAsync(entry, operation.Token);
+                if (!entered.IsSuccess || operation.IsCancellationRequested)
+                {
+                    DisposeEntry(entry);
+                    return entered.IsSuccess ? CancellationResult(request.Screen) : entered;
+                }
+
+                if (previous != null && (!replaceCurrent || presentation == UIScreenPresentation.Modal))
+                {
+                    SetInputBlocked(focusOwner, true);
+                }
+                else if (presentation == UIScreenPresentation.Modal)
+                {
+                    SetInputBlocked(focusOwner, true);
+                }
+
+                if (previous != null && (!replaceCurrent || presentation == UIScreenPresentation.Modal))
+                {
+                    var suspended = await ExitAsync(previous, operation.Token, UIScreenLifecycle.Suspended);
+                    if (!suspended.IsSuccess)
+                    {
+                        await RestoreAfterFailedEntryAsync(previous);
+                        DisposeEntry(entry);
+                        return suspended;
+                    }
+                }
+
+                NavigationEntry? replaced = null;
+                var committed = false;
+                lock (_stateGate)
+                {
+                    if (!_isDisposed
+                        && !operation.IsCancellationRequested
+                        && navigationEpoch == _navigationEpoch)
+                    {
+                        stack = presentation == UIScreenPresentation.Page ? _pages : _modals;
+                        if (replaceCurrent && stack.Count > 0)
+                        {
+                            replaced = stack[stack.Count - 1];
+                            stack[stack.Count - 1] = entry;
+                        }
+                        else
+                        {
+                            stack.Add(entry);
+                        }
+
+                        entry.Lifecycle = UIScreenLifecycle.Active;
+                        committed = true;
+                    }
+                }
+
+                if (!committed)
+                {
+                    await RestoreAfterFailedEntryAsync(previous);
+                    DisposeEntry(entry);
+                    return CancellationResult(request.Screen);
+                }
+
+                if (replaced != null)
+                {
+                    await ExitAsync(replaced, operation.Token, UIScreenLifecycle.Disposed);
+                    DisposeEntry(replaced);
+                }
+
+                return Result.Success();
+            }
+            finally
+            {
+                ClearActiveOperation(operation);
+                operation.Dispose();
+                _navigation.Release();
+            }
+        }
+
+        private async Task<Result> RemoveTopAsync(
+            UIScreenPresentation presentation,
+            CancellationToken cancellationToken)
+        {
+            var operation = CreateOperation(cancellationToken);
+            try
+            {
+                await _navigation.WaitAsync(operation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                operation.Dispose();
+                return CancellationResult(default);
+            }
+
+            SetActiveOperation(operation);
+            try
+            {
+                NavigationEntry current;
+                NavigationEntry? restored;
+                long navigationEpoch;
+                lock (_stateGate)
+                {
+                    if (_isDisposed)
+                    {
+                        return Result.Failure(UIRouterErrors.RouterDisposed(default));
+                    }
+
+                    var stack = presentation == UIScreenPresentation.Page ? _pages : _modals;
+                    if (stack.Count == 0)
+                    {
+                        return Result.Failure(UIRouterErrors.EmptyStack(presentation));
+                    }
+
+                    current = stack[stack.Count - 1];
+                    navigationEpoch = _navigationEpoch;
+                    restored = stack.Count > 1
+                        ? stack[stack.Count - 2]
+                        : presentation == UIScreenPresentation.Modal ? CurrentPageEntryUnsafe() : null;
+                }
+
+                var exited = await ExitAsync(current, operation.Token, UIScreenLifecycle.Disposed);
+                if (!exited.IsSuccess)
+                {
+                    return exited;
+                }
+
+                if (!StillOwns(current, presentation, navigationEpoch))
+                {
+                    return CancellationResult(current.Lease.Screen);
+                }
+
+                if (restored != null)
+                {
+                    var entered = await EnterAsync(restored, operation.Token);
+                    if (!entered.IsSuccess || operation.IsCancellationRequested)
+                    {
+                        if (StillOwns(current, presentation, navigationEpoch))
+                        {
+                            await EnterAsync(current, CancellationToken.None);
+                            current.Lifecycle = UIScreenLifecycle.Active;
+                        }
+
+                        return entered.IsSuccess ? CancellationResult(current.Lease.Screen) : entered;
+                    }
+                }
+
+                var removed = false;
+                lock (_stateGate)
+                {
+                    var stack = presentation == UIScreenPresentation.Page ? _pages : _modals;
+                    if (navigationEpoch == _navigationEpoch
+                        && stack.Count > 0
+                        && ReferenceEquals(stack[stack.Count - 1], current))
+                    {
+                        stack.RemoveAt(stack.Count - 1);
+                        if (restored != null)
+                        {
+                            restored.Lifecycle = UIScreenLifecycle.Active;
+                        }
+
+                        removed = true;
+                    }
+                }
+
+                if (!removed)
+                {
+                    return CancellationResult(current.Lease.Screen);
+                }
+
+                DisposeEntry(current);
+                if (restored != null)
+                {
+                    SetInputBlocked(restored, false);
+                    RestoreFocus(restored);
+                }
+
+                return Result.Success();
+            }
+            finally
+            {
+                ClearActiveOperation(operation);
+                operation.Dispose();
+                _navigation.Release();
+            }
+        }
+
+        private async Task<Result<NavigationEntry>> OpenEntryAsync(
+            IUIScreenBackend backend,
+            UIScreenRequest request,
+            UIScreenPresentation presentation,
+            CancellationToken cancellationToken)
+        {
+            var scope = new UIScreenScope();
+            Task<Result<IUIScreenLease>> openTask;
+            try
+            {
+                openTask = backend.OpenAsync(request, scope, cancellationToken);
+                if (openTask == null)
+                {
+                    scope.Dispose();
+                    return Result<NavigationEntry>.Failure(
+                        UIRouterErrors.OpenFailed(request.Screen, "The backend returned no operation."));
+                }
+            }
+            catch (Exception exception)
+            {
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(UIRouterErrors.OpenFailed(request.Screen, exception.Message));
+            }
+
+            var cancellationTask = Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            if (await Task.WhenAny(openTask, cancellationTask) != openTask)
+            {
+                scope.Dispose();
+                _ = ReleaseLateOpenAsync(openTask);
+                return Result<NavigationEntry>.Failure(UIRouterErrors.OpenCancelled(request.Screen));
+            }
+
+            Result<IUIScreenLease> opened;
+            try
+            {
+                opened = await openTask;
+            }
+            catch (OperationCanceledException)
+            {
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(UIRouterErrors.OpenCancelled(request.Screen));
+            }
+            catch (Exception exception)
+            {
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(UIRouterErrors.OpenFailed(request.Screen, exception.Message));
+            }
+
+            if (!opened.IsSuccess)
+            {
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(opened.Error);
+            }
+
+            var lease = opened.Value;
+            if (lease == null || !lease.Screen.Equals(request.Screen))
+            {
+                lease?.Dispose();
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(
+                    UIRouterErrors.OpenFailed(request.Screen, "The backend returned an invalid screen lease."));
+            }
+
+            return Result<NavigationEntry>.Success(new NavigationEntry(scope, lease, presentation));
+        }
+
+        private static async Task<Result> EnterAsync(NavigationEntry entry, CancellationToken cancellationToken)
+        {
+            entry.Lifecycle = UIScreenLifecycle.Entering;
+            if (!(entry.Lease is IUIScreenNavigationLease navigationLease))
+            {
+                entry.Lifecycle = UIScreenLifecycle.Active;
+                return Result.Success();
+            }
+
+            try
+            {
+                var result = await navigationLease.EnterAsync(cancellationToken);
+                if (result.IsSuccess)
+                {
+                    entry.Lifecycle = UIScreenLifecycle.Active;
+                }
+
+                return result;
+            }
+            catch (OperationCanceledException)
+            {
+                return Result.Failure(UIRouterErrors.OpenCancelled(entry.Lease.Screen));
+            }
+            catch (Exception exception)
+            {
+                return Result.Failure(UIRouterErrors.LifecycleFailed(entry.Lease.Screen, "enter", exception.Message));
+            }
+        }
+
+        private static async Task<Result> ExitAsync(
+            NavigationEntry entry,
+            CancellationToken cancellationToken,
+            UIScreenLifecycle completedLifecycle)
+        {
+            entry.Lifecycle = UIScreenLifecycle.Exiting;
+            if (entry.Lease is IUIScreenNavigationLease navigationLease)
+            {
+                try
+                {
+                    var result = await navigationLease.ExitAsync(cancellationToken);
+                    if (!result.IsSuccess)
+                    {
+                        entry.Lifecycle = UIScreenLifecycle.Active;
+                        return result;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    entry.Lifecycle = UIScreenLifecycle.Active;
+                    return Result.Failure(UIRouterErrors.OpenCancelled(entry.Lease.Screen));
+                }
+                catch (Exception exception)
+                {
+                    entry.Lifecycle = UIScreenLifecycle.Active;
+                    return Result.Failure(UIRouterErrors.LifecycleFailed(entry.Lease.Screen, "exit", exception.Message));
                 }
             }
 
-            pendingOpen.Dispose();
+            entry.Lifecycle = completedLifecycle;
+            return Result.Success();
         }
 
-        private bool TryReplaceActive(
-            UIScreenScope scope,
-            IUIScreenLease lease,
-            out UIScreenScope? previousScope,
-            out IUIScreenLease? previousLease)
+        private static async Task RestoreAfterFailedEntryAsync(NavigationEntry? previous)
+        {
+            if (previous == null)
+            {
+                return;
+            }
+
+            if (previous.Lifecycle == UIScreenLifecycle.Suspended)
+            {
+                await EnterAsync(previous, CancellationToken.None);
+            }
+
+            previous.Lifecycle = UIScreenLifecycle.Active;
+            SetInputBlocked(previous, false);
+            RestoreFocus(previous);
+        }
+
+        private NavigationEntry? CurrentPageEntryUnsafe()
+        {
+            return _pages.Count == 0 ? null : _pages[_pages.Count - 1];
+        }
+
+        private bool StillOwns(
+            NavigationEntry entry,
+            UIScreenPresentation presentation,
+            long navigationEpoch)
         {
             lock (_stateGate)
             {
-                if (_isDisposed)
-                {
-                    previousScope = null;
-                    previousLease = null;
-                    return false;
-                }
-
-                previousScope = _activeScope;
-                previousLease = _activeLease;
-                _activeScope = scope;
-                _activeLease = lease;
-                return true;
+                var stack = presentation == UIScreenPresentation.Page ? _pages : _modals;
+                return navigationEpoch == _navigationEpoch
+                    && stack.Count > 0
+                    && ReferenceEquals(stack[stack.Count - 1], entry);
             }
         }
 
-        private bool IsDisposed()
+        private CancellationTokenSource CreateOperation(CancellationToken cancellationToken)
+        {
+            return CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetimeToken);
+        }
+
+        private void SetActiveOperation(CancellationTokenSource operation)
         {
             lock (_stateGate)
             {
-                return _isDisposed;
+                _activeOperation = operation;
+            }
+        }
+
+        private void ClearActiveOperation(CancellationTokenSource operation)
+        {
+            lock (_stateGate)
+            {
+                if (ReferenceEquals(_activeOperation, operation))
+                {
+                    _activeOperation = null;
+                }
+            }
+        }
+
+        private void CancelActiveOperation()
+        {
+            CancellationTokenSource? operation;
+            lock (_stateGate)
+            {
+                operation = _activeOperation;
+            }
+
+            try
+            {
+                operation?.Cancel(throwOnFirstException: false);
+            }
+            catch (AggregateException)
+            {
             }
         }
 
         private Result CancellationResult(UIScreenKey screen)
         {
-            return IsDisposed()
-                ? Result.Failure(UIRouterErrors.RouterDisposed(screen))
-                : Result.Failure(UIRouterErrors.OpenCancelled(screen));
+            lock (_stateGate)
+            {
+                return _isDisposed
+                    ? Result.Failure(UIRouterErrors.RouterDisposed(screen))
+                    : Result.Failure(UIRouterErrors.OpenCancelled(screen));
+            }
         }
 
-        private static void DisposeScreen(UIScreenScope? scope, IUIScreenLease? lease)
+        private static IReadOnlyList<UIScreenDiagnostic> Snapshot(List<NavigationEntry> entries)
         {
+            var snapshot = new UIScreenDiagnostic[entries.Count];
+            for (var index = 0; index < entries.Count; index++)
+            {
+                var entry = entries[index];
+                snapshot[index] = new UIScreenDiagnostic(entry.Lease.Screen, entry.Presentation, entry.Lifecycle);
+            }
+
+            return Array.AsReadOnly(snapshot);
+        }
+
+        private static bool Contains(List<NavigationEntry> entries, UIScreenKey screen)
+        {
+            for (var index = 0; index < entries.Count; index++)
+            {
+                if (entries[index].Lease.Screen.Equals(screen))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void RememberFocus(NavigationEntry? entry)
+        {
+            if (entry?.Lease is IUIScreenNavigationLease lease)
+            {
+                lease.RememberFocus();
+            }
+        }
+
+        private static void RestoreFocus(NavigationEntry? entry)
+        {
+            if (entry?.Lease is IUIScreenNavigationLease lease)
+            {
+                lease.RestoreFocus();
+            }
+        }
+
+        private static void SetInputBlocked(NavigationEntry? entry, bool isBlocked)
+        {
+            if (entry?.Lease is IUIScreenNavigationLease lease)
+            {
+                lease.SetInputBlocked(isBlocked);
+            }
+        }
+
+        private static async Task<Result> ReleaseEntriesAsync(
+            List<NavigationEntry> entries,
+            CancellationToken cancellationToken)
+        {
+            Result? firstFailure = null;
+            for (var index = entries.Count - 1; index >= 0; index--)
+            {
+                var exited = await ExitAsync(entries[index], cancellationToken, UIScreenLifecycle.Disposed);
+                if (!exited.IsSuccess && firstFailure == null)
+                {
+                    firstFailure = exited;
+                }
+
+                DisposeEntry(entries[index]);
+            }
+
+            return firstFailure ?? Result.Success();
+        }
+
+        private static void ReleaseEntries(List<NavigationEntry> entries)
+        {
+            for (var index = entries.Count - 1; index >= 0; index--)
+            {
+                DisposeEntry(entries[index]);
+            }
+        }
+
+        private static void DisposeEntry(NavigationEntry entry)
+        {
+            entry.Lifecycle = UIScreenLifecycle.Disposed;
             Exception? scopeFailure = null;
             try
             {
-                scope?.Dispose();
+                entry.Scope.Dispose();
             }
             catch (Exception exception)
             {
@@ -378,7 +816,7 @@ namespace Weave.UI
 
             try
             {
-                lease?.Dispose();
+                entry.Lease.Dispose();
             }
             catch (Exception leaseFailure)
             {
@@ -406,28 +844,31 @@ namespace Weave.UI
                     result.Value?.Dispose();
                 }
             }
-            catch (OperationCanceledException)
-            {
-            }
             catch
             {
             }
         }
 
-        private static void Cancel(CancellationTokenSource? cancellation)
+        private sealed class NavigationEntry
         {
-            if (cancellation == null)
+            public NavigationEntry(
+                UIScreenScope scope,
+                IUIScreenLease lease,
+                UIScreenPresentation presentation)
             {
-                return;
+                Scope = scope;
+                Lease = lease;
+                Presentation = presentation;
+                Lifecycle = UIScreenLifecycle.Opening;
             }
 
-            try
-            {
-                cancellation.Cancel(throwOnFirstException: false);
-            }
-            catch (AggregateException)
-            {
-            }
+            public UIScreenScope Scope { get; }
+
+            public IUIScreenLease Lease { get; }
+
+            public UIScreenPresentation Presentation { get; }
+
+            public UIScreenLifecycle Lifecycle { get; set; }
         }
     }
 }
