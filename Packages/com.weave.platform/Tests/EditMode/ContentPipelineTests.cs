@@ -294,6 +294,19 @@ namespace Weave.Tests
         }
 
         [Test]
+        public void GraphSourceAcceptsUtfEightBomAndRejectsRepeatedMetadata()
+        {
+            var sourceText = File.ReadAllText(FixturePath("quest.graph"));
+            var bomSource = new GraphContentSource("bom.graph", "\uFEFF" + sourceText);
+            var duplicateSource = new GraphContentSource(
+                "duplicate.graph",
+                sourceText + "graph|graphs.quest|quest||||||true\n");
+
+            Assert.That(bomSource.ReadGraphs(), Has.Count.EqualTo(1));
+            Assert.Throws<ContentSourceReadException>(() => duplicateSource.ReadGraphs());
+        }
+
+        [Test]
         public void GoldenBinaryFixtureMatchesExplicitCodec()
         {
             Assert.That(new GameDataBinaryCodec().Encode(Bundle(Structured(), GraphDefinition())),
@@ -464,6 +477,34 @@ namespace Weave.Tests
                 Assert.That(File.Exists(Path.Combine(destination, "definitions.msgpack")), Is.True);
                 Assert.That(File.Exists(Path.Combine(destination, "content-manifest.json")), Is.True);
                 Assert.That(File.Exists(Path.Combine(destination, "previous.txt")), Is.False);
+                Assert.That(Directory.Exists(destination + ".staging"), Is.False);
+                Assert.That(Directory.Exists(destination + ".backup"), Is.False);
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
+        }
+
+        [Test]
+        public void PhysicalPublishFailureRestoresPreviousRelease()
+        {
+            var root = Path.Combine(Path.GetTempPath(), $"weave-content-failure-{Guid.NewGuid():N}");
+            var destination = Path.Combine(root, "release");
+            try
+            {
+                Directory.CreateDirectory(destination);
+                File.WriteAllText(Path.Combine(destination, "previous.txt"), "previous");
+                var storage = new FaultInjectingPhysicalStorage(
+                    new PhysicalContentPublishStorage(), destination);
+
+                Assert.Throws<IOException>(() => new AtomicContentPublisher(storage).Publish(Build(), destination));
+
+                Assert.That(File.ReadAllText(Path.Combine(destination, "previous.txt")), Is.EqualTo("previous"));
+                Assert.That(File.Exists(Path.Combine(destination, "definitions.msgpack")), Is.False);
                 Assert.That(Directory.Exists(destination + ".staging"), Is.False);
                 Assert.That(Directory.Exists(destination + ".backup"), Is.False);
             }
@@ -671,6 +712,38 @@ namespace Weave.Tests
             private static bool IsWithin(string candidate, string directory) =>
                 candidate.StartsWith(directory + "/", StringComparison.Ordinal)
                 || candidate.StartsWith(directory + "\\", StringComparison.Ordinal);
+        }
+
+        private sealed class FaultInjectingPhysicalStorage : IContentPublishStorage
+        {
+            private readonly IContentPublishStorage _inner;
+            private readonly string _destination;
+            private bool _failed;
+
+            public FaultInjectingPhysicalStorage(IContentPublishStorage inner, string destination)
+            {
+                _inner = inner;
+                _destination = destination;
+            }
+
+            public bool DirectoryExists(string path) => _inner.DirectoryExists(path);
+
+            public void CreateDirectory(string path) => _inner.CreateDirectory(path);
+
+            public void WriteAllBytes(string path, byte[] bytes) => _inner.WriteAllBytes(path, bytes);
+
+            public void MoveDirectory(string source, string destination)
+            {
+                if (!_failed && string.Equals(destination, _destination, StringComparison.Ordinal))
+                {
+                    _failed = true;
+                    throw new IOException("Injected physical publish interruption.");
+                }
+
+                _inner.MoveDirectory(source, destination);
+            }
+
+            public void DeleteDirectory(string path) => _inner.DeleteDirectory(path);
         }
 
         [DataContract]
