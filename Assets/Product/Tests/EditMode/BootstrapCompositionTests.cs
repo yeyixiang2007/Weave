@@ -1,0 +1,227 @@
+#nullable enable
+
+using System;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using VContainer;
+using Weave.Contracts;
+using Weave.Modules;
+using Weave.Unity.Bootstrap;
+
+namespace Weave.Product.Tests
+{
+    public sealed class BootstrapCompositionTests
+    {
+        [Test]
+        public void ValidProfileAcceptsProductComposition()
+        {
+            var profile = ScriptableObject.CreateInstance<RuntimeProfileAsset>();
+            var composition = ScriptableObject.CreateInstance<FixtureComposition>();
+            try
+            {
+                AssignComposition(profile, composition);
+
+                Assert.That(profile.ValidateForStartup(), Is.Empty);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(composition);
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void MissingProductCompositionRejectsProfile()
+        {
+            var profile = ScriptableObject.CreateInstance<RuntimeProfileAsset>();
+            try
+            {
+                var diagnostics = profile.ValidateForStartup();
+
+                Assert.That(
+                    diagnostics.Select(diagnostic => diagnostic.Code),
+                    Does.Contain("bootstrap.profile.composition_required"));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void InvalidModuleManifestRejectsRuntimeBeforeActivation()
+        {
+            var profile = ScriptableObject.CreateInstance<RuntimeProfileAsset>();
+            var invalidManifest = new ModuleManifest(
+                "invalid-runtime-module",
+                new SemanticVersion(1, 0, 0),
+                typeof(string),
+                AuthorityModel.Local,
+                DeterminismLevel.Deterministic);
+            var moduleProfile = new ModuleProfile("rejected-runtime", new[] { invalidManifest });
+            var startupState = new BootstrapStartupState(8);
+            var coordinator = new BootstrapCoordinator(new ModuleHost(), moduleProfile, profile, startupState);
+            try
+            {
+                coordinator.StartRuntimeAsync().AsTask().GetAwaiter().GetResult();
+
+                Assert.That(startupState.Status, Is.EqualTo(BootstrapStartupStatus.Rejected));
+                Assert.That(
+                    startupState.Diagnostics.Select(diagnostic => diagnostic.Code),
+                    Does.Contain("module.invalid_implementation"));
+            }
+            finally
+            {
+                coordinator.Dispose();
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void ContentCompositionFailureRejectsBootstrapBeforeRuntimeStarts()
+        {
+            var profile = ScriptableObject.CreateInstance<RuntimeProfileAsset>();
+            var composition = ScriptableObject.CreateInstance<RejectingComposition>();
+            var root = new GameObject("bootstrap-verifier");
+            root.SetActive(false);
+            try
+            {
+                AssignComposition(profile, composition);
+                var scope = root.AddComponent<RootLifetimeScope>();
+                var serializedScope = new SerializedObject(scope);
+                serializedScope.FindProperty("runtimeProfile").objectReferenceValue = profile;
+                serializedScope.ApplyModifiedPropertiesWithoutUndo();
+
+                root.SetActive(true);
+
+                Assert.That(scope.StartupState, Is.Not.Null);
+                Assert.That(scope.StartupState!.Status, Is.EqualTo(BootstrapStartupStatus.Rejected));
+                Assert.That(
+                    scope.StartupState.Diagnostics.Select(diagnostic => diagnostic.Code),
+                    Does.Contain("bootstrap.composition.rejected"));
+                Assert.That(scope.StartupState.TryMarkRunning(), Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(composition);
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void DisposedStartupStateIgnoresLateCallbacks()
+        {
+            var state = new BootstrapStartupState(4);
+            state.Dispose();
+
+            state.Record(new StartupDiagnostic(
+                DateTimeOffset.UtcNow,
+                StartupDiagnosticSeverity.Error,
+                "bootstrap.callback.late",
+                "Late callback.",
+                new TraceId(Guid.NewGuid()),
+                new VersionMetadata(
+                    "release.test",
+                    "ruleset.test",
+                    "gamedata.test",
+                    "save.test",
+                    "replay.test")));
+
+            Assert.That(state.Status, Is.EqualTo(BootstrapStartupStatus.Stopped));
+            Assert.That(state.Diagnostics, Is.Empty);
+            Assert.That(state.TryMarkStarting(), Is.False);
+            Assert.That(state.TryMarkRunning(), Is.False);
+        }
+
+        [Test]
+        public void RejectedStartupDiagnosticsRemainBoundedAndVersioned()
+        {
+            var state = new BootstrapStartupState(2);
+            var version = new VersionMetadata(
+                "release.verifier",
+                "ruleset.verifier",
+                "gamedata.verifier",
+                "save.verifier",
+                "replay.verifier");
+            var diagnostics = Enumerable.Range(0, 4)
+                .Select(index => new StartupDiagnostic(
+                    DateTimeOffset.UnixEpoch,
+                    StartupDiagnosticSeverity.Error,
+                    "bootstrap.verifier." + index,
+                    "Rejected startup diagnostic.",
+                    new TraceId(Guid.NewGuid()),
+                    version))
+                .ToArray();
+
+            state.Reject(diagnostics);
+
+            Assert.That(state.Status, Is.EqualTo(BootstrapStartupStatus.Rejected));
+            Assert.That(state.Diagnostics, Has.Count.EqualTo(2));
+            Assert.That(
+                state.Diagnostics.Select(diagnostic => diagnostic.Code),
+                Is.EqualTo(new[] { "bootstrap.verifier.2", "bootstrap.verifier.3" }));
+            Assert.That(state.Diagnostics.All(diagnostic => diagnostic.Version.Equals(version)), Is.True);
+            Assert.That(state.TryMarkStarting(), Is.False);
+        }
+
+        [Test]
+        public void BuildUsesSingleValidatedBootstrapScene()
+        {
+            const string scenePath = "Assets/Product/Scenes/Bootstrap.unity";
+            var enabledScenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).ToArray();
+
+            Assert.That(enabledScenes.Select(scene => scene.path), Is.EqualTo(new[] { scenePath }));
+
+            var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+            try
+            {
+                var scopes = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<RootLifetimeScope>(true))
+                    .ToArray();
+                Assert.That(scopes, Has.Length.EqualTo(1));
+
+                var serializedScope = new SerializedObject(scopes.Single());
+                var profile = serializedScope.FindProperty("runtimeProfile").objectReferenceValue as RuntimeProfileAsset;
+                Assert.That(profile, Is.Not.Null);
+                Assert.That(profile!.ValidateForStartup(), Is.Empty);
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        private static void AssignComposition(RuntimeProfileAsset profile, ProductCompositionAsset composition)
+        {
+            var serializedProfile = new SerializedObject(profile);
+            serializedProfile.FindProperty("productComposition").objectReferenceValue = composition;
+            serializedProfile.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private sealed class FixtureComposition : ProductCompositionAsset
+        {
+            public override ModuleProfile CreateModuleProfile(RuntimeProfileAsset runtimeProfile) =>
+                new ModuleProfile(runtimeProfile.ProfileName, Array.Empty<ModuleManifest>());
+
+            public override void Register(IContainerBuilder builder, RuntimeProfileAsset runtimeProfile)
+            {
+            }
+        }
+
+        private sealed class RejectingComposition : ProductCompositionAsset
+        {
+            public override ModuleProfile CreateModuleProfile(RuntimeProfileAsset runtimeProfile) =>
+                new ModuleProfile(runtimeProfile.ProfileName, Array.Empty<ModuleManifest>());
+
+            public override void Register(IContainerBuilder builder, RuntimeProfileAsset runtimeProfile)
+            {
+                throw new InvalidOperationException("Content registry is unavailable.");
+            }
+        }
+    }
+}

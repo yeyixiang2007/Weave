@@ -1,0 +1,19 @@
+{
+  "name": "Weave.Unity.Bootstrap.Tests",
+  "rootNamespace": "Weave.Product.Tests",
+  "references": [
+    "VContainer",
+    "Weave.Contracts",
+    "Weave.Modules",
+    "Weave.Unity.Bootstrap"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

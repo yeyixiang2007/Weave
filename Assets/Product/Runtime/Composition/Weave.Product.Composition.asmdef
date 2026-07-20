@@ -1,0 +1,16 @@
+{
+  "name": "Weave.Product.Composition",
+  "rootNamespace": "Weave.Product.Composition",
+  "references": [
+    "VContainer",
+    "Weave.Contracts",
+    "Weave.GameData",
+    "Weave.Modules",
+    "Weave.ReferenceCombat",
+    "Weave.Simulation",
+    "Weave.Unity.Bootstrap"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}
