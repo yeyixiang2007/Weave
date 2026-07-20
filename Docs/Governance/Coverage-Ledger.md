@@ -2,7 +2,7 @@
 
 ## Scope
 
-The verified runtime provides a pure C# reference combat path and a Unity host with one Bootstrap Scene, VContainer composition, centralized frame execution, Input System mapping, cancellable additive SceneFlow, and semantic presentation cues.
+The verified runtime provides a pure C# reference combat path and ViewModel binding, plus a Unity host with one Bootstrap Scene, VContainer composition, centralized frame execution, Input System mapping, cancellable additive SceneFlow, semantic presentation cues, and a real UGUI and TMP overview page. The page is opened through a replaceable UI Router and Backend. Localization Adapter replacement, durable accessibility preferences, and owner-thread accessibility dispatch are part of the verified runtime contract.
 
 Networking and a general-purpose Simulation framework remain outside this delivery. Persistence, resource contracts, settings layering, local integrity checks, and replaceable resource backends are covered below. Unity Addressables wiring remains behind the resource adapter contract. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
 
@@ -39,6 +39,15 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | `1aae7f0`, `37b1467` | Validated VContainer Root, unique Bootstrap Scene, safe rejection, and runtime component binding | `BootstrapCompositionTests`; `BootstrapScenePlayModeTests` |
 | `bfff7b2` | Input reaches rules, committed events, and presentation through the centralized runtime | `RuntimeChainTests.InputCommandBecomesCommittedEventAndPresentationCue` |
 | `64b3e87` | Sustained Tick Debt and dependency leakage are independently verified | `SimulationReplayVerificationTests`; `ArchitectureBoundaryTests` |
+| `e90da27` | UI contracts, capability validation, screen scope ownership, and replaceable routing | `UIRouterContractTests` |
+| `ed41bc9` | Reflection-free binding and pure C# reference combat overview ViewModel | `BindingContractTests`; `ReferenceCombatOverviewViewModelTests` |
+| `0b03f0f` | Replaceable Localization Adapter and accessibility policy contracts | `LocalizationAccessibilityContractTests` |
+| `1c5997d` | UI, Binding, and Localization contract verification | Unity EditMode contract suite |
+| `c26f7d1` | UGUI and TMP Backend with a real Bootstrap overview flow | `ReferenceCombatOverviewPagePlayModeTests` |
+| `66ad234` | RTL shaping, product fonts, durable preferences, and lifecycle and thread ownership fixes | Localization, accessibility, and page regression suites |
+| `e79f59c` | Rendered page, preference persistence, lifecycle, memory, and Golden verification | UI page PlayMode and Golden suites |
+| `94a8c66` | Early Backend capability rejection and missing-translation diagnostics | `MissingRequiredCapabilityRejectsBackendBeforeOpeningAnyScreen`; `MissingTranslationUsesDeclaredFallbackAndReportsDiagnostic` |
+| `4f0e767` | Live Gamepad navigation, open-page Localization Adapter replacement, and managed collection observation | `RealPageSupportsLongRtlTextGamepadFocusAndReducedMotion`; `ReplacingLocalizationAdapterRerendersOpenPageDirectionFontAndText`; `RepeatedPageVisitsReleaseUnityObjectsAndBoundResources` |
 
 ## Fixed Demonstration
 
@@ -57,10 +66,12 @@ Networking and a general-purpose Simulation framework remain outside this delive
 
 | Gate | Command or Evidence | Result |
 |---|---|---|
-| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, one hundred fifty-seven tests |
-| Unity EditMode | `Build/unity-editmode-regression-results.xml` | Pass, one hundred seventy tests |
-| Unity PlayMode | `Build/unity-playmode-results.xml` | Pass, eleven tests |
-| Unity compilation | `Build/unity-editmode-regression.log`; `Build/unity-playmode.log` | Pass, Unity `2022.3.62f3c1`, C# `9.0` |
+| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, 177 tests |
+| Unity EditMode | `Build/unity-editmode-ui-contract-results.xml` | Pass, 191 tests |
+| Unity PlayMode | `Build/unity-playmode-ui-regression-results.xml` | Pass, 18 tests |
+| UI page PlayMode | `Build/ui-page-regression-results.xml` | Pass, 7 tests |
+| UI page Golden | `Build/ui-page-golden-results.xml`; `Assets/Product/Tests/Fixtures/desktop-landscape-reference-combat.png` | Pass, rendered desktop landscape reference matches the representative baseline |
+| Unity compilation | Current EditMode and PlayMode result artifacts | Pass, Unity `2022.3.62f3c1`, C# `9.0` |
 | Implementation naming | `Tools/Verify-ImplementationNaming.ps1` | Pass |
 | Engine dependency boundary | `ArchitectureBoundaryTests.EngineIndependentSourcesAvoidUnityDependencies` | Pass |
 | Assembly dependency boundary | `ArchitectureBoundaryTests.RuntimeAssemblyDefinitionsExcludeEngineReferences` | Pass |
@@ -82,6 +93,14 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | Unity runtime chain | Pass | `RuntimeChainTests.InputCommandBecomesCommittedEventAndPresentationCue`; `BootstrapScenePlayModeTests.BootstrapSceneStartsValidatedRuntime` |
 | Scene lifecycle | Pass | `SceneFlowLifecycleTests` covers cancellation, timeout, late lease release, replacement, scope cleanup, and owner-thread rejection |
 | Presentation authority | Pass | `ReferenceCombatPresentationTests` proves cue failures do not roll back or replay committed rules |
+| Binding lifecycle | Pass | `RepeatedBindingLifetimeLeavesNoObserversConnected`; idempotent unbind and disposal checks |
+| UI Router and Backend replacement | Pass | `ReplacingBackendClosesActiveScreenBeforeNewBackendUse`; `RouterReplacementPreservesBackendEventSystemAndFocus` |
+| Pure C# ViewModel boundary | Pass | `ViewModelFieldsDoNotRetainUnityObjectsOrMutableDomainEntities`; immutable snapshot and identifier assertions |
+| Localization fallback and replacement | Pass | `MissingTranslationUsesDeclaredFallbackAndReportsDiagnostic`; `ReplacingLocalizationAdapterPublishesNewLongRtlTextProfile`; `ReplacingLocalizationAdapterRerendersOpenPageDirectionFontAndText` |
+| Accessibility persistence and dispatch | Pass | `DurableSelectionSurvivesCoordinatorRecreation`; `SynchronizationContextDispatcherPostsChangedToOwnerContext`; disposal cancellation tests; Remote-default precedence checks |
+| Real UGUI and TMP page | Pass | Bootstrap overview flow binds localized immutable state through `UGUIScreenBackend` |
+| Visual, RTL, controller, and reduced motion | Pass | `RealPageSupportsLongRtlTextGamepadFocusAndReducedMotion` sends Gamepad d-pad input and observes focus movement; `DesktopLandscapeGoldenScreenshotMatchesRenderedPage` |
+| Memory, GC, and resource release | Pass | `RepeatedPageVisitsReleaseUnityObjectsAndBoundResources`; `ReleasedPageBindingsAreCollectibleAfterNavigationChurn`; scene release checks |
 
 ## Quality Coverage
 
@@ -95,6 +114,13 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | QS-40 | `1aae7f0`, `bfff7b2`, `37b1467` | `BootstrapCompositionTests`; `BootstrapScenePlayModeTests` | `Build/unity-editmode-regression-results.xml`; `Build/unity-playmode-results.xml` | Independent Verifier |
 | QS-42 | `bff401a`, `9e88dab`, `64b3e87` | `BackgroundThreadCannotRunThePlayerLoopOrDrainUnityWork`; `BackgroundSceneLoadIsRejectedBeforeUnityAccess`; `BackgroundResultsEnterOnlyThroughWriterSynchronizationPoint` | `Build/unity-editmode-regression-results.xml`; `Build/unity-playmode-results.xml` | Independent Verifier |
 | Input to Presentation | `bfff7b2` | `InputCommandBecomesCommittedEventAndPresentationCue` | `Build/unity-editmode-regression-results.xml` | Independent Verifier |
+| QS-13 | `e90da27`, `e79f59c` | `CancellingOpenReleasesLateBackendLease`; `RepeatedPageVisitsReleaseEveryScreenAndScopeResource`; page and scene release checks | `Build/unity-editmode-ui-contract-results.xml`; `Build/unity-playmode-ui-regression-results.xml` | Independent Verifier |
+| QS-14 | `e90da27`, `ed41bc9`, `94a8c66` | Router and pure C# ViewModel remain unchanged under test Backend replacement | `Build/unity-editmode-ui-contract-results.xml` | Independent Verifier |
+| QS-18 | `e79f59c`, `4f0e767` | `RepeatedPageVisitsReleaseUnityObjectsAndBoundResources`; managed collection occurs and retained Mono memory remains below the declared threshold during repeated screen use | `Build/ui-page-regression-results.xml` | Independent Verifier |
+| QS-21 | `0b03f0f`, `66ad234`, `e79f59c`, `94a8c66`, `4f0e767` | Open-page Adapter replacement, missing-key diagnostics, long RTL text, product fonts, contextual shaping, and Golden rendering | `Build/unity-editmode-ui-contract-results.xml`; `Build/ui-page-regression-results.xml`; `Build/ui-page-golden-results.xml` | Independent Verifier |
+| QS-22 | `0b03f0f`, `66ad234`, `e79f59c` | Durable user preferences, Remote defaults that cannot override user selection, owner-thread policy dispatch, cancellation, and reduced motion | `Build/unity-editmode-ui-contract-results.xml`; `Build/ui-page-regression-results.xml` | Independent Verifier |
+| QS-23 | `e90da27`, `94a8c66` | `MissingRequiredCapabilityRejectsBackendBeforeOpeningAnyScreen` | `Build/unity-editmode-ui-contract-results.xml` | Independent Verifier |
+| QS-32 | `ed41bc9`, `1c5997d`, `e79f59c` | Binding rebind, unbind, idempotent disposal, observer release, and collectibility | `Build/unity-editmode-ui-contract-results.xml`; `Build/ui-page-regression-results.xml` | Independent Verifier |
 
 | Scenario | Disposition | Stable Contract | Evidence | Verifier |
 |---|---|---|---|---|
@@ -146,6 +172,10 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | R-45 | Mitigated | Host, Aggregate, Entity, and Effect mutations enforce owner-thread writes; background data enters only at synchronization points |
 | Save and content tampering | Mitigated | Hash verification precedes decode; migration failures preserve source; invalid signatures are rejected | Persistence and settings security tests |
 | Resource lifetime drift | Mitigated for pure C# providers | Idempotent release, cancellation cleanup, bounded cache, and active-handle diagnostics are contract-tested | Provider contract fixtures |
+| UI Binding lifetime drift | Mitigated | Rebind, unbind, idempotent disposal, observer release, and GC collectibility are verified under navigation churn |
+| Backend compatibility late failure | Mitigated | Required capabilities are validated before any screen is opened; Backend replacement closes the active screen first |
+| Localization glyph and RTL rendering | Mitigated | Static Noto product fonts, fallback chains, contextual Arabic shaping, mirrored layout, long-text coverage, and a representative Golden are verified |
+| Accessibility policy override, thread, and lifetime drift | Mitigated | Durable user selection outranks Remote defaults; notifications return to the owner context; delayed restore and save are cancelled on disposal |
 
 ## Contract Boundaries
 
@@ -157,8 +187,10 @@ The base determinism contract is scoped to the declared Headless and Unity compa
 
 The content closure was independently rechecked after implementation by `coverage_audit` and an independent verifier. The verifier actions were source-file parsing, CSV row and column reordering, graph node and edge reordering, repeated graph metadata, UTF-8 BOM handling, malformed references and cycles, wire-key reuse, invalid UTF-8, corrupted and trailing MessagePack, artifact path traversal, duplicate bindings, physical publishing, physical interruption recovery, and GUID-preserving Unity asset moves.
 
-The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore` and `./Tools/Verify-ImplementationNaming.ps1`. Unity EditMode evidence is stored in `Temp/WeaveEditModeResults-final2.xml`; golden content evidence is stored under `Packages/com.weave.platform/Tests/Fixtures/GameData/`. Both verifiers reported Pass against the current committed content closure.
+The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` and `./Tools/Verify-ImplementationNaming.ps1`. Current Unity EditMode evidence is stored in `Build/unity-editmode-ui-contract-results.xml`; current Unity PlayMode evidence is stored in `Build/unity-playmode-ui-regression-results.xml`. Golden content evidence is stored under `Packages/com.weave.platform/Tests/Fixtures/GameData/`, and rendered UI evidence is stored in `Assets/Product/Tests/Fixtures/desktop-landscape-reference-combat.png`. Independent verification reports Pass against the current committed content and UI closure.
 
 ## Current Delivery Evidence
 
-`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 135 tests. Fault injection covers half-written saves, checked-in legacy migration fixtures, migration exceptions, cancelled loads including a late-cancelled successful adapter response, repeated release, cache over-budget eviction, leaked-content diagnostics, corrupted hashes, and invalid signatures verified before Settings decode. The default local save envelope and golden fixture use an explicit AOT MessagePack formatter. Unity 2022.3 EditMode verification reports 110 passed and no failures in `Temp/WeaveEditModeResults-current.xml`; the Unity batch log contains no C# compilation errors. Remaining integration risk is Unity Addressables runtime wiring and scene lifetime ownership, intentionally deferred to the Unity runtime bootstrap.
+`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 177 tests. Unity EditMode verification passes 191 tests in `Build/unity-editmode-ui-contract-results.xml`; full-project Unity PlayMode verification passes 18 tests in `Build/unity-playmode-ui-regression-results.xml`. The focused real-page suite passes 7 tests in `Build/ui-page-regression-results.xml`, and the representative Arabic RTL desktop landscape Golden passes in `Build/ui-page-golden-results.xml` against `Assets/Product/Tests/Fixtures/desktop-landscape-reference-combat.png`.
+
+The replaceable UI Backend and Localization Adapter are exercised through real navigation, cancellation, capability rejection, open-page text and layout replacement, scene changes, long RTL content, Gamepad focus movement, reduced motion, preference persistence, owner-thread dispatch, Backend replacement, and repeated page replacement. The navigation loop runs 128 visits, forces managed collection after churn, releases page bindings, screen scopes, Unity objects, scenes, and the persistent Backend EventSystem, and keeps retained Mono memory below 8 MiB. ViewModels remain pure C# and retain neither Unity objects nor mutable Domain Entities. Unity Addressables runtime wiring remains outside this delivery behind the existing resource adapter contract.
