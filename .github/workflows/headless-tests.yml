@@ -1,0 +1,17 @@
+name: Headless Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - shell: pwsh
+        run: ./Tools/Verify-ImplementationNaming.ps1
+      - run: dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release

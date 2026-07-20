@@ -1,0 +1,17 @@
+{
+  "name": "Weave.Tests.EditMode",
+  "rootNamespace": "Weave.Tests",
+  "references": [
+    "Weave.Contracts",
+    "Weave.Kernel"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}
