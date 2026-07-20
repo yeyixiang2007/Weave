@@ -14,7 +14,7 @@ namespace Weave.Tests
     public sealed class AddressablesAssetProviderContractTests
     {
         [Test]
-        public async Task CatalogKeepsContentIdentityStableWhenAddressChanges()
+        public void CatalogKeepsContentIdentityStableWhenAddressChanges()
         {
             var id = new ContentId("portrait.hero");
             var movedCatalog = new AddressablesAssetCatalog(new[]
@@ -25,7 +25,7 @@ namespace Weave.Tests
             adapter.Add("ui/portraits/hero", "portrait");
             var provider = new AddressablesAssetProvider(movedCatalog, adapter);
 
-            var loaded = await provider.LoadAsync<string>(id);
+            var loaded = provider.LoadAsync<string>(id).GetAwaiter().GetResult();
 
             Assert.That(loaded.IsSuccess, Is.True);
             Assert.That(loaded.Value.ContentId, Is.EqualTo(id));
@@ -34,14 +34,14 @@ namespace Weave.Tests
         }
 
         [Test]
-        public async Task AdapterLeaseIsReleasedExactlyOnceByRepeatedHandleDisposal()
+        public void AdapterLeaseIsReleasedExactlyOnceByRepeatedHandleDisposal()
         {
             var id = new ContentId("audio.confirm");
             var catalog = Catalog(id, "audio/confirm");
             var adapter = new RecordingAddressablesAdapter();
             adapter.Add("audio/confirm", "clip");
             var provider = new AddressablesAssetProvider(catalog, adapter);
-            var loaded = await provider.LoadAsync<string>(id);
+            var loaded = provider.LoadAsync<string>(id).GetAwaiter().GetResult();
 
             loaded.Value.Dispose();
             loaded.Value.Dispose();
@@ -51,14 +51,14 @@ namespace Weave.Tests
         }
 
         [Test]
-        public async Task TypeMismatchReleasesAdapterLease()
+        public void TypeMismatchReleasesAdapterLease()
         {
             var id = new ContentId("texture.banner");
             var adapter = new RecordingAddressablesAdapter();
             adapter.Add("textures/banner", new object());
             var provider = new AddressablesAssetProvider(Catalog(id, "textures/banner"), adapter);
 
-            var loaded = await provider.LoadAsync<string>(id);
+            var loaded = provider.LoadAsync<string>(id).GetAwaiter().GetResult();
 
             Assert.That(loaded.IsSuccess, Is.False);
             Assert.That(loaded.Error.Code, Is.EqualTo("asset.type_mismatch"));
@@ -67,7 +67,7 @@ namespace Weave.Tests
         }
 
         [Test]
-        public async Task CancellationDoesNotProduceOrLeakAHandle()
+        public void CancellationDoesNotProduceOrLeakAHandle()
         {
             var id = new ContentId("scene.cancelled");
             var adapter = new RecordingAddressablesAdapter { WaitForCancellation = true };
@@ -75,7 +75,7 @@ namespace Weave.Tests
             using var cancellation = new CancellationTokenSource();
             cancellation.Cancel();
 
-            var loaded = await provider.LoadAsync<object>(id, cancellation.Token);
+            var loaded = provider.LoadAsync<object>(id, cancellation.Token).GetAwaiter().GetResult();
 
             Assert.That(loaded.IsSuccess, Is.False);
             Assert.That(loaded.Error.Code, Is.EqualTo("asset.cancelled"));
@@ -84,7 +84,7 @@ namespace Weave.Tests
         }
 
         [Test]
-        public async Task CancellationAfterAdapterSuccessReleasesReturnedLease()
+        public void CancellationAfterAdapterSuccessReleasesReturnedLease()
         {
             var id = new ContentId("scene.late-cancel");
             var adapter = new RecordingAddressablesAdapter { IgnoreCancellation = true };
@@ -93,7 +93,7 @@ namespace Weave.Tests
             using var cancellation = new CancellationTokenSource();
             cancellation.Cancel();
 
-            var loaded = await provider.LoadAsync<object>(id, cancellation.Token);
+            var loaded = provider.LoadAsync<object>(id, cancellation.Token).GetAwaiter().GetResult();
 
             Assert.That(loaded.IsSuccess, Is.False);
             Assert.That(loaded.Error.Code, Is.EqualTo("asset.cancelled"));
