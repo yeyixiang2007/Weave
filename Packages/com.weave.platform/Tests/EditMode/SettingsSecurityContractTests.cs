@@ -39,9 +39,14 @@ namespace Weave.Tests
         {
             var content = new byte[] { 4, 8, 15, 16, 23, 42 };
             var key = new byte[] { 9, 9, 7 };
+            var codec = new SettingsJsonCodec();
+            var payload = codec.Encode(new SettingsSnapshot("settings.current", new Dictionary<string, string> { ["privacy.analytics"] = "disabled" }));
+            using var hmac = new System.Security.Cryptography.HMACSHA256(key);
+            var signature = hmac.ComputeHash(payload);
+            Assert.That(codec.DecodeVerified(payload, ContentIntegrityVerifier.ComputeHash(payload), signature, key).Values["privacy.analytics"], Is.EqualTo("disabled"));
+            Assert.Throws<SettingsJsonCodec.SettingsIntegrityException>(() => codec.DecodeVerified(payload, "bad", signature, key));
+            Assert.Throws<SettingsJsonCodec.SettingsIntegrityException>(() => codec.DecodeVerified(payload, ContentIntegrityVerifier.ComputeHash(payload), new byte[32], key));
             Assert.That(ContentIntegrityVerifier.VerifyHash(content, ContentIntegrityVerifier.ComputeHash(content)), Is.True);
-            Assert.That(ContentIntegrityVerifier.VerifyHash(content, "bad"), Is.False);
-            Assert.That(ContentIntegrityVerifier.VerifySignature(content, new byte[32], key), Is.False);
         }
 
         private sealed class MemorySettingsStore : ISettingsStore

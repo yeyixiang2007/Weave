@@ -109,6 +109,7 @@ namespace Weave.Resources
 
         public async Task<Result> PreloadAsync(IEnumerable<ContentId> ids, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
         {
+            if (ids == null) throw new ArgumentNullException(nameof(ids));
             foreach (var id in ids)
             {
                 var loaded = await LoadAsync<object>(id, cancellationToken, timeout).ConfigureAwait(false);

@@ -11,6 +11,11 @@ namespace Weave.Serialization
 {
     public sealed class SettingsJsonCodec
     {
+        public sealed class SettingsIntegrityException : InvalidOperationException
+        {
+            public SettingsIntegrityException(string message) : base(message) { }
+        }
+
         public byte[] Encode(SettingsSnapshot snapshot)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
@@ -36,6 +41,19 @@ namespace Weave.Serialization
             var values = root["values"] as Newtonsoft.Json.Linq.JObject ?? throw new JsonException("Settings values are required.");
             var map = values.Properties().ToDictionary(property => property.Name, property => (string?)property.Value ?? string.Empty, StringComparer.Ordinal);
             return new SettingsSnapshot(schema, map);
+        }
+
+        public SettingsSnapshot DecodeVerified(
+            ReadOnlyMemory<byte> bytes,
+            string expectedHash,
+            ReadOnlyMemory<byte> signature,
+            ReadOnlyMemory<byte> key)
+        {
+            if (!ContentIntegrityVerifier.VerifyHash(bytes.Span, expectedHash))
+                throw new SettingsIntegrityException("Settings hash verification failed.");
+            if (!ContentIntegrityVerifier.VerifySignature(bytes.Span, signature.Span, key.Span))
+                throw new SettingsIntegrityException("Settings signature verification failed.");
+            return Decode(bytes);
         }
     }
 

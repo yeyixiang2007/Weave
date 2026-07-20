@@ -1,3 +1,5 @@
+#nullable enable
+
 using System;
 using System.IO;
 using System.Text;
@@ -28,6 +30,8 @@ namespace Weave.Platform.Persistence
         public async Task SaveEnvelopeAsync(string slot, SaveEnvelope envelope, CancellationToken cancellationToken = default)
         {
             if (envelope == null) throw new ArgumentNullException(nameof(envelope));
+            if (!_validator.IsValid(envelope.Payload, envelope.Integrity))
+                throw new SaveIntegrityException("Save envelope integrity validation failed.");
             var path = GetPath(slot);
             Directory.CreateDirectory(_directory);
             var temporary = path + ".pending";
@@ -44,8 +48,16 @@ namespace Weave.Platform.Persistence
         {
             var path = GetPath(slot);
             if (!File.Exists(path)) return null;
-            try { return await ReadValidatedAsync(path, cancellationToken).ConfigureAwait(false); }
-            catch (SaveIntegrityException) when (File.Exists(path + ".recovery")) { return await ReadValidatedAsync(path + ".recovery", cancellationToken).ConfigureAwait(false); }
+            SaveEnvelope envelope;
+            try { envelope = await ReadValidatedAsync(path, cancellationToken).ConfigureAwait(false); }
+            catch (SaveIntegrityException) when (File.Exists(path + ".recovery")) { envelope = await ReadValidatedAsync(path + ".recovery", cancellationToken).ConfigureAwait(false); }
+            if (!string.Equals(envelope.Schema, _schema, StringComparison.Ordinal))
+            {
+                var migrated = _migrations.Migrate(envelope, _schema, _validator);
+                await SaveMigratedEnvelopeAsync(path, migrated, cancellationToken).ConfigureAwait(false);
+                envelope = migrated;
+            }
+            return envelope;
         }
 
         public async Task SaveAsync(string slot, T value, CancellationToken cancellationToken = default)
@@ -70,26 +82,8 @@ namespace Weave.Platform.Persistence
 
         public async Task<T?> LoadAsync(string slot, CancellationToken cancellationToken = default)
         {
-            var path = GetPath(slot);
-            if (!File.Exists(path)) return default;
-            SaveEnvelope envelope;
-            try
-            {
-                envelope = await ReadValidatedAsync(path, cancellationToken).ConfigureAwait(false);
-            }
-            catch (SaveIntegrityException)
-            {
-                var recovery = path + ".recovery";
-                if (!File.Exists(recovery)) throw;
-                envelope = await ReadValidatedAsync(recovery, cancellationToken).ConfigureAwait(false);
-            }
-            if (!string.Equals(envelope.Schema, _schema, StringComparison.Ordinal))
-            {
-                var migrated = _migrations.Migrate(envelope, _schema, _validator);
-                if (!_validator.IsValid(migrated.Payload, migrated.Integrity)) throw new SaveIntegrityException("Migrated save integrity validation failed.");
-                await SaveMigratedEnvelopeAsync(path, migrated, cancellationToken).ConfigureAwait(false);
-                envelope = migrated;
-            }
+            var envelope = await LoadEnvelopeAsync(slot, cancellationToken).ConfigureAwait(false);
+            if (envelope == null) return default;
             return _codec.Decode(envelope.Payload);
         }
 

@@ -110,6 +110,7 @@ namespace Weave.Resources
 
             CancellationTokenSource? timeoutSource = null;
             CancellationTokenSource? linkedSource = null;
+            AddressablesAssetLease? lease = null;
             try
             {
                 if (timeout.HasValue)
@@ -131,11 +132,14 @@ namespace Weave.Resources
                     return Result<AssetHandle<T>>.Failure(loaded.Error);
                 }
 
-                var lease = loaded.Value;
+                lease = loaded.Value;
+                var operationToken = linkedSource?.Token ?? cancellationToken;
+                operationToken.ThrowIfCancellationRequested();
                 if (lease.Value is not T value)
                 {
                     var actualType = lease.Value.GetType();
                     lease.Dispose();
+                    lease = null;
                     return Result<AssetHandle<T>>.Failure(AssetErrors.TypeMismatch(contentId, typeof(T), actualType));
                 }
 
@@ -145,6 +149,7 @@ namespace Weave.Resources
             }
             catch (OperationCanceledException)
             {
+                lease?.Dispose();
                 var error = timeoutSource?.IsCancellationRequested == true
                     && !cancellationToken.IsCancellationRequested
                     ? AssetErrors.Timeout(contentId)
@@ -153,6 +158,7 @@ namespace Weave.Resources
             }
             catch (Exception exception)
             {
+                lease?.Dispose();
                 return Result<AssetHandle<T>>.Failure(AssetErrors.Failed(contentId, exception.Message));
             }
             finally

@@ -8,6 +8,7 @@
     "Weave.Kernel",
     "Weave.ReferenceCombat",
     "Weave.Replay",
+    "Weave.Serialization",
     "Weave.Simulation"
   ],
   "includePlatforms": [

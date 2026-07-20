@@ -84,6 +84,24 @@ namespace Weave.Tests
         }
 
         [Test]
+        public async Task CancellationAfterAdapterSuccessReleasesReturnedLease()
+        {
+            var id = new ContentId("scene.late-cancel");
+            var adapter = new RecordingAddressablesAdapter { IgnoreCancellation = true };
+            adapter.Add("scenes/late-cancel", new object());
+            var provider = new AddressablesAssetProvider(Catalog(id, "scenes/late-cancel"), adapter);
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+
+            var loaded = await provider.LoadAsync<object>(id, cancellation.Token);
+
+            Assert.That(loaded.IsSuccess, Is.False);
+            Assert.That(loaded.Error.Code, Is.EqualTo("asset.cancelled"));
+            Assert.That(adapter.ReleaseCount, Is.EqualTo(1));
+            Assert.That(provider.GetDiagnostics().ActiveHandles, Is.Zero);
+        }
+
+        [Test]
         public void PublicResourceProtocolHasNoAddressablesTypes()
         {
             var protocolTypes = new[] { typeof(IAssetProvider), typeof(AssetHandle<>), typeof(AssetProviderDiagnostics) };
@@ -115,6 +133,8 @@ namespace Weave.Tests
 
             public bool WaitForCancellation { get; set; }
 
+            public bool IgnoreCancellation { get; set; }
+
             public void Add(string address, object asset) => _assets.Add(address, asset);
 
             public async Task<Result<AddressablesAssetLease>> LoadAsync(
@@ -122,7 +142,7 @@ namespace Weave.Tests
                 CancellationToken cancellationToken)
             {
                 LastAddress = address;
-                if (WaitForCancellation)
+                if (WaitForCancellation && !IgnoreCancellation)
                 {
                     await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
                 }

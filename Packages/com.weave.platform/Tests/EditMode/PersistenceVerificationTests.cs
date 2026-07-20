@@ -83,6 +83,16 @@ namespace Weave.Platform.Tests
             Assert.That(store.Exists("profile"), Is.False);
         }
 
+        [Test]
+        public void EnvelopeWriteRejectsInvalidIntegrityBeforeReplacingSave()
+        {
+            var store = CreateStore("current");
+            var envelope = new SaveEnvelope("current", Encoding.UTF8.GetBytes("payload"), "invalid");
+
+            Assert.Throws<SaveIntegrityException>(() => store.SaveEnvelopeAsync("profile", envelope).GetAwaiter().GetResult());
+            Assert.That(store.Exists("profile"), Is.False);
+        }
+
         private LocalFileSaveStore<string> CreateStore(string schema) => new LocalFileSaveStore<string>(_directory, schema, new TextCodec(), new Sha256ContentIntegrityValidator(), new SaveMigrationRegistry());
 
         private sealed class TextCodec : ISaveCodec<string>
