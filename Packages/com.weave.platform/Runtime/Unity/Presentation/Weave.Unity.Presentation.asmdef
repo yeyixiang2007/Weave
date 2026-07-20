@@ -3,6 +3,9 @@
   "rootNamespace": "Weave.Unity.Presentation",
   "references": [
     "Weave.Presentation",
+    "Weave.Contracts",
+    "Weave.Kernel",
+    "Weave.Resources",
     "Weave.Unity.Adapter"
   ],
   "autoReferenced": true,

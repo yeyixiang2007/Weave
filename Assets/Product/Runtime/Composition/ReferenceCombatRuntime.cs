@@ -181,7 +181,9 @@ namespace Weave.Product.Composition
         private readonly IMainThreadDispatcher _mainThreadDispatcher;
         private readonly UnityUnscaledTimeDriver _driver;
         private readonly InputSystemActionAdapter _inputSystem;
-        private readonly ReferenceCombatCueView _cueView;
+        private readonly ReferenceCombatCueSink _cueSink;
+        private readonly UnityAudioBackend _audio;
+        private readonly UnityVfxBackend _vfx;
         private readonly SceneFlowCoordinator _sceneFlow;
         private readonly ReferenceCombatOverviewCommandGateway _overviewCommands;
         private readonly ReferenceCombatOverviewPageViewModel _overviewViewModel;
@@ -199,7 +201,9 @@ namespace Weave.Product.Composition
             IMainThreadDispatcher mainThreadDispatcher,
             UnityUnscaledTimeDriver driver,
             InputSystemActionAdapter inputSystem,
-            ReferenceCombatCueView cueView,
+            ReferenceCombatCueSink cueSink,
+            UnityAudioBackend audio,
+            UnityVfxBackend vfx,
             SceneFlowCoordinator sceneFlow,
             ReferenceCombatOverviewCommandGateway overviewCommands,
             ReferenceCombatOverviewPageViewModel overviewViewModel,
@@ -211,7 +215,9 @@ namespace Weave.Product.Composition
                 ?? throw new ArgumentNullException(nameof(mainThreadDispatcher));
             _driver = driver ?? throw new ArgumentNullException(nameof(driver));
             _inputSystem = inputSystem ?? throw new ArgumentNullException(nameof(inputSystem));
-            _cueView = cueView ?? throw new ArgumentNullException(nameof(cueView));
+            _cueSink = cueSink ?? throw new ArgumentNullException(nameof(cueSink));
+            _audio = audio ?? throw new ArgumentNullException(nameof(audio));
+            _vfx = vfx ?? throw new ArgumentNullException(nameof(vfx));
             _sceneFlow = sceneFlow ?? throw new ArgumentNullException(nameof(sceneFlow));
             _overviewCommands = overviewCommands ?? throw new ArgumentNullException(nameof(overviewCommands));
             _overviewViewModel = overviewViewModel ?? throw new ArgumentNullException(nameof(overviewViewModel));
@@ -230,7 +236,7 @@ namespace Weave.Product.Composition
             var committedEvents = new ReferenceCombatEventCommitSystem(_application.Host.State);
             var presenter = new CommittedEventPresenter<CombatEvent, CombatPresentationCue>(
                 new ReferenceCombatPresentationMapper(),
-                _cueView);
+                _cueSink);
             _presentation = new PresentationFrameSystem<CombatEvent, CombatPresentationCue>(
                 committedEvents,
                 presenter,
@@ -244,6 +250,8 @@ namespace Weave.Product.Composition
                 simulation,
                 committedEvents,
                 _presentation,
+                _audio,
+                _vfx,
                 new ReferenceCombatOverviewRefreshSystem(
                     _application.Host.State,
                     _overviewViewModel,
@@ -321,6 +329,9 @@ namespace Weave.Product.Composition
             }
 
             _presentation?.Dispose();
+            _cueSink.Dispose();
+            _audio.Dispose();
+            _vfx.Dispose();
             _actionMap?.Dispose();
             _actionMap = null;
             _presentation = null;

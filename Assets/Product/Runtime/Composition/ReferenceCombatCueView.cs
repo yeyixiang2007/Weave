@@ -3,10 +3,11 @@
 using UnityEngine;
 using Weave.Presentation;
 using Weave.ReferenceCombat.Presentation;
+using Weave.Unity.Presentation;
 
 namespace Weave.Product.Composition
 {
-    public sealed class ReferenceCombatCueView : MonoBehaviour, IPresentationCueSink<CombatPresentationCue>
+    public sealed class ReferenceCombatCueView : MonoBehaviour, IPresentationCueSink<CombatPresentationCue>, IAnchorResolver
     {
         public bool HasCue { get; private set; }
 
@@ -16,6 +17,12 @@ namespace Weave.Product.Composition
         {
             HasCue = true;
             LastCue = cue;
+        }
+
+        public bool TryResolve(Weave.Contracts.EntityId target, out Transform anchor)
+        {
+            anchor = transform;
+            return true;
         }
 
         private void OnGUI()

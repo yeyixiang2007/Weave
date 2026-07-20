@@ -19,6 +19,7 @@
     "Weave.Presentation",
     "Weave.ReferenceCombat",
     "Weave.Replay",
+    "Weave.Resources",
     "Weave.Simulation",
     "Weave.UI",
     "Weave.Unity.Adapter",
@@ -27,6 +28,7 @@
     "Weave.Unity.Input",
     "Weave.Unity.InputSystem",
     "Weave.Unity.Presentation",
+    "Weave.Unity.Resources",
     "Weave.Unity.SceneFlow",
     "Weave.Unity.UI"
   ],

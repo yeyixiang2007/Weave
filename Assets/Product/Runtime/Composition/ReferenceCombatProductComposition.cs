@@ -8,14 +8,18 @@ using Weave.Accessibility;
 using Weave.Contracts;
 using Weave.Localization;
 using Weave.Modules;
+using Weave.Presentation;
 using Weave.ReferenceCombat;
 using Weave.ReferenceCombat.UI;
+using Weave.Resources;
 using Weave.Simulation;
 using Weave.UI;
 using Weave.Unity.Adapter;
 using Weave.Unity.Accessibility;
 using Weave.Unity.Bootstrap;
 using Weave.Unity.Input;
+using Weave.Unity.Presentation;
+using Weave.Unity.Resources;
 using Weave.Unity.SceneFlow;
 using Weave.Unity.UI;
 
@@ -35,6 +39,14 @@ namespace Weave.Product.Composition
             builder.RegisterInstance(accessibility);
             builder.RegisterInstance(accessibility.Current);
             builder.Register<IMainThreadDispatcher, MainThreadDispatcher>(Lifetime.Singleton);
+            builder.Register<IAddressablesAdapter, UnityAddressablesAdapter>(Lifetime.Singleton);
+            builder.Register<IAssetProvider>(resolver => new AddressablesAssetProvider(
+                new AddressablesAssetCatalog(new[]
+                {
+                    new AddressablesAssetBinding(ReferenceCombatStrikeImpactContent.Audio, "presentation/strike-impact/audio"),
+                    new AddressablesAssetBinding(ReferenceCombatStrikeImpactContent.Vfx, "presentation/strike-impact/vfx")
+                }),
+                resolver.Resolve<IAddressablesAdapter>()), Lifetime.Singleton);
             builder.Register<ISceneLoadBackend, UnityAdditiveSceneBackend>(Lifetime.Singleton);
             builder.Register<ReferenceCombatOverviewCommandGateway>(Lifetime.Singleton);
             builder.Register<ReferenceCombatFlowCoordinator>(Lifetime.Singleton);
@@ -52,6 +64,20 @@ namespace Weave.Product.Composition
             builder.RegisterComponentInHierarchy<UnityUnscaledTimeDriver>();
             builder.RegisterComponentInHierarchy<InputSystemActionAdapter>();
             builder.RegisterComponentInHierarchy<ReferenceCombatCueView>();
+            builder.Register<UnityAudioBackend>(resolver => new UnityAudioBackend(
+                resolver.Resolve<IAssetProvider>(),
+                resolver.Resolve<IMainThreadDispatcher>(),
+                16), Lifetime.Singleton);
+            builder.Register<UnityVfxBackend>(resolver => new UnityVfxBackend(
+                resolver.Resolve<IAssetProvider>(),
+                resolver.Resolve<IMainThreadDispatcher>(),
+                resolver.Resolve<ReferenceCombatCueView>(),
+                16), Lifetime.Singleton);
+            builder.Register<IAudioService>(resolver => resolver.Resolve<UnityAudioBackend>(), Lifetime.Singleton);
+            builder.Register<IVfxService>(resolver => resolver.Resolve<UnityVfxBackend>(), Lifetime.Singleton);
+            builder.Register<ReferenceCombatPresentationPolicy>(Lifetime.Singleton);
+            builder.Register<ReferenceCombatStrikeImpactCueSink>(Lifetime.Singleton);
+            builder.Register<ReferenceCombatCueSink>(Lifetime.Singleton);
             builder.RegisterEntryPoint<ReferenceCombatRuntimeCoordinator>(Lifetime.Singleton);
         }
 
