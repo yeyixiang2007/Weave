@@ -2,9 +2,9 @@
 
 ## Scope
 
-The deterministic rules closure provides a pure C# reference combat path through Application commands, immutable GameData, a narrow Simulation host, product-owned status effects, snapshots, MessagePack replay, and Headless verification.
+The verified runtime provides a pure C# reference combat path and a Unity host with one Bootstrap Scene, VContainer composition, centralized frame execution, Input System mapping, cancellable additive SceneFlow, and semantic presentation cues.
 
-Networking and a general-purpose Simulation framework remain outside this delivery. Persistence, resource contracts, settings layering, local integrity checks, and replaceable resource backends are covered below. Unity Addressables wiring remains owned by the Unity runtime bootstrap. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
+Networking and a general-purpose Simulation framework remain outside this delivery. Persistence, resource contracts, settings layering, local integrity checks, and replaceable resource backends are covered below. Unity Addressables wiring remains behind the resource adapter contract. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
 
 ## Change Evidence
 
@@ -32,6 +32,13 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | `1d4e2f7` | Graph source metadata uniqueness and UTF-8 BOM handling | `ContentPipelineTests.GraphSourceAcceptsUtfEightBomAndRejectsRepeatedMetadata` |
 | `56d07a0` | Physical filesystem interruption restores the previous release | `ContentPipelineTests.PhysicalPublishFailureRestoresPreviousRelease` |
 | Persistence and resource security contracts | Recoverable local saves, resource provider contracts, layered settings, and content integrity checks | Headless contract suite and AOT save golden fixture |
+| `f2d74bd` | Pinned Input System and VContainer package resolution | Unity package lock with the VContainer commit hash |
+| `bff401a` | Centralized frame loop, owner-thread dispatcher, and input command mapping | `WeavePlayerLoopTests`; `InputCommandAdapterTests` |
+| `8f48068` | Committed typed events map to semantic cues without affecting authority | `ReferenceCombatPresentationTests`; `PresentationFrameSystemTests` |
+| `b651070`, `9e88dab` | Additive SceneFlow cancellation, replacement, scope cleanup, and Unity thread ownership | `SceneFlowLifecycleTests` |
+| `1aae7f0`, `37b1467` | Validated VContainer Root, unique Bootstrap Scene, safe rejection, and runtime component binding | `BootstrapCompositionTests`; `BootstrapScenePlayModeTests` |
+| `bfff7b2` | Input reaches rules, committed events, and presentation through the centralized runtime | `RuntimeChainTests.InputCommandBecomesCommittedEventAndPresentationCue` |
+| `64b3e87` | Sustained Tick Debt and dependency leakage are independently verified | `SimulationReplayVerificationTests`; `ArchitectureBoundaryTests` |
 
 ## Fixed Demonstration
 
@@ -50,9 +57,10 @@ Networking and a general-purpose Simulation framework remain outside this delive
 
 | Gate | Command or Evidence | Result |
 |---|---|---|
-| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, sixty-three tests |
-| Unity EditMode | `Build/rules-test-results.xml` | Pass, sixty-three tests |
-| Unity compilation | `Build/rules-unity-tests.log` | Pass, Unity `2022.3.62f3c1`, C# `9.0` |
+| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, one hundred fifty-seven tests |
+| Unity EditMode | `Build/unity-editmode-regression-results.xml` | Pass, one hundred seventy tests |
+| Unity PlayMode | `Build/unity-playmode-results.xml` | Pass, eleven tests |
+| Unity compilation | `Build/unity-editmode-regression.log`; `Build/unity-playmode.log` | Pass, Unity `2022.3.62f3c1`, C# `9.0` |
 | Implementation naming | `Tools/Verify-ImplementationNaming.ps1` | Pass |
 | Engine dependency boundary | `ArchitectureBoundaryTests.EngineIndependentSourcesAvoidUnityDependencies` | Pass |
 | Assembly dependency boundary | `ArchitectureBoundaryTests.RuntimeAssemblyDefinitionsExcludeEngineReferences` | Pass |
@@ -71,8 +79,22 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | Content authoring and compilation | Pass | `ContentPipelineTests.FileAuthoringSourcesCompileIntoDefinitionsAndManifest`; `ContentCompilerTests` |
 | Content serialization and publishing | Pass | Golden fixtures, artifact ordering, manifest integrity, physical publish, interruption recovery |
 | Unity Asset Binding | Pass | `UnityAssetBindingTests` compares binding bytes and Manifest hashes before and after GUID-preserving asset move |
+| Unity runtime chain | Pass | `RuntimeChainTests.InputCommandBecomesCommittedEventAndPresentationCue`; `BootstrapScenePlayModeTests.BootstrapSceneStartsValidatedRuntime` |
+| Scene lifecycle | Pass | `SceneFlowLifecycleTests` covers cancellation, timeout, late lease release, replacement, scope cleanup, and owner-thread rejection |
+| Presentation authority | Pass | `ReferenceCombatPresentationTests` proves cue failures do not roll back or replay committed rules |
 
 ## Quality Coverage
+
+### Unity Runtime Traceability
+
+| Requirement | Commit | Test | Result Artifact | Verifier |
+|---|---|---|---|---|
+| QS-27 | `c72a067`, `bff401a` | `ProfileRunsWithoutAnEngineContainer`; `EngineIndependentAssembliesRejectContainerAndInputSystemDependencies` | `Build/unity-editmode-regression-results.xml` | Independent Verifier |
+| QS-33 | `b651070`, `9e88dab` | `SceneFlowLifecycleTests` | `Build/unity-playmode-results.xml` | Independent Verifier |
+| QS-39 | `64b3e87` | `SustainedTickDebtHonorsEveryFrameBudgetAndEventuallyAdvancesEveryTick` | `Build/unity-editmode-regression-results.xml` | Independent Verifier |
+| QS-40 | `1aae7f0`, `bfff7b2`, `37b1467` | `BootstrapCompositionTests`; `BootstrapScenePlayModeTests` | `Build/unity-editmode-regression-results.xml`; `Build/unity-playmode-results.xml` | Independent Verifier |
+| QS-42 | `bff401a`, `9e88dab`, `64b3e87` | `BackgroundThreadCannotRunThePlayerLoopOrDrainUnityWork`; `BackgroundSceneLoadIsRejectedBeforeUnityAccess`; `BackgroundResultsEnterOnlyThroughWriterSynchronizationPoint` | `Build/unity-editmode-regression-results.xml`; `Build/unity-playmode-results.xml` | Independent Verifier |
+| Input to Presentation | `bfff7b2` | `InputCommandBecomesCommittedEventAndPresentationCue` | `Build/unity-editmode-regression-results.xml` | Independent Verifier |
 
 | Scenario | Disposition | Stable Contract | Evidence | Verifier |
 |---|---|---|---|---|
@@ -82,16 +104,17 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | QS-10 | Pass | Recursive effects stop at a declared budget and leave authoritative state unchanged | `RecursiveEffectBudgetRejectsWithoutPartialCommit`; saved failing Seed | Independent Verifier |
 | QS-12 | Pass | Replay evidence identifies Release, RuleSet, GameData, Seed, and Command | Fixed demonstration and golden replay | Independent Verifier |
 | QS-27 | Pass | Core composition has no Unity container dependency | `TestCompositionTests.ProfileRunsWithoutAnEngineContainer` | Independent Verifier |
+| QS-33 | Pass | Cancelled or disposed scene loads release late leases and cannot recreate scoped objects | `SceneFlowLifecycleTests`; `Build/unity-playmode-results.xml` | Independent Verifier |
 | QS-28 | Pass | Rule events and handlers use stable ordering independent of registration order | `ContentInsertionOrderDoesNotChangeCanonicalOutcome`; independent mixed handler order | Independent Verifier |
 | QS-29 | Pass | Non-authoritative handler failures occur after commit and do not roll back or redeliver state | `RuntimeHandlerFailureDoesNotRollbackOrRedeliverCommittedEvents` | Independent Verifier |
 | QS-34 | Pass | Equivalent input and frame partitioning produce the same authoritative hash | `FrameDeltaPartitionDoesNotChangeCanonicalOutcome`; replay golden | Independent Verifier |
 | QS-36 | Pass | Messaging registries remain internal and tests consume public contracts | `MessagingVerificationTests.MessagingRegistriesRemainOutsideThePublicContract` | Independent Verifier |
 | QS-37 | Pass | Business rejection returns stable Result/Error while programming failures remain exceptions | `RejectedCommandUsesStableErrorWithoutCommitOrReplay`; `UnexpectedCommandHandlerFailureRemainsAnException` | Independent Verifier |
 | QS-38 | Pass | Strong identifiers expose no implicit cross-type conversion | `PlatformProtocolTests.StrongIdentifiersDoNotExposeCrossTypeConversions` | Independent Verifier |
-| QS-39 | Pass | Frame catch-up is bounded and preserves observable Tick Debt | `SimulationReplayVerificationTests.FrameBudgetRetainsAuthoritativeTickDebt` | Independent Verifier |
-| QS-40 | Pass | Startup diagnostics remain bounded and versioned | `TestCompositionTests.RejectedProfileProducesBufferedStartupDiagnostics` | Independent Verifier |
+| QS-39 | Pass | Every frame honors the catch-up budget while retained Tick Debt eventually advances every authoritative tick | `FrameBudgetRetainsAuthoritativeTickDebt`; `SustainedTickDebtHonorsEveryFrameBudgetAndEventuallyAdvancesEveryTick` | Independent Verifier |
+| QS-40 | Pass | Profile, Composition, Manifest, and content rejection remain at the safe entry with bounded versioned diagnostics | `BootstrapCompositionTests`; `Build/unity-editmode-regression-results.xml` | Independent Verifier |
 | QS-41 | Pass | Shared sources compile under the declared Headless and Unity language baseline | Headless and Unity verification baseline | Independent Verifier |
-| QS-42 | Pass | Aggregate writes are owner-thread only and background results enter at a synchronization point | `CapturedCombatantRejectsBackgroundMutation`; `BackgroundResultAppearsOnlyAtSynchronizationPoint` | Independent Verifier |
+| QS-42 | Pass | Aggregate writes, PlayerLoop, SceneManager, and presentation are owner-thread only; background results enter at synchronization points | `CapturedCombatantRejectsBackgroundMutation`; `BackgroundResultAppearsOnlyAtSynchronizationPoint`; `BackgroundSceneLoadIsRejectedBeforeUnityAccess`; `BackgroundThreadCannotRunThePlayerLoopOrDrainUnityWork` | Independent Verifier |
 | QS-05 | Pass | UTF-8 CSV and dedicated graph source files compile through validation into stable definitions | `ContentPipelineTests.FileAuthoringSourcesCompileIntoDefinitionsAndManifest`; malformed source tests | Independent Verifier |
 | QS-06 | Pass | References, ranges, probabilities, graph topology, and wire-key compatibility reject invalid content before artifacts | `ContentCompilerTests`; graph and schema fixture tests | Independent Verifier |
 | QS-07 | Pass | Manifest compatibility, artifact length, and SHA-256 are verified before runtime registry construction | `ContentPipelineTests.ManifestHashAndLengthAreVerifiedBeforeRuntimeRegistryCreation` | Independent Verifier |
