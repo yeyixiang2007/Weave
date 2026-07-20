@@ -4,19 +4,24 @@
   "references": [
     "Weave.Contracts",
     "Weave.Application",
+    "Weave.Accessibility",
+    "Weave.Binding",
     "Weave.Editor.Build",
     "Weave.Editor.Core",
     "Weave.Editor.Csv",
     "Weave.Unity.Content",
     "Weave.GameData",
     "Weave.Kernel",
+    "Weave.Localization",
     "Weave.Messaging",
     "Weave.Modules",
     "Weave.Replay",
     "Weave.Resources",
     "Weave.Persistence",
     "Weave.Serialization",
-    "Weave.Simulation"
+    "Weave.Simulation",
+    "Weave.UI",
+    "Weave.ReferenceCombat"
   ],
   "includePlatforms": [
     "Editor"

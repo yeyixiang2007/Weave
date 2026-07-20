@@ -18,6 +18,14 @@
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Replay\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Simulation\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Presentation\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Binding\**\*.cs"
+             Exclude="..\..\Packages\com.weave.platform\Runtime\Binding\obj\**\*.cs;..\..\Packages\com.weave.platform\Runtime\Binding\bin\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\UI\**\*.cs"
+             Exclude="..\..\Packages\com.weave.platform\Runtime\UI\obj\**\*.cs;..\..\Packages\com.weave.platform\Runtime\UI\bin\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Localization\**\*.cs"
+             Exclude="..\..\Packages\com.weave.platform\Runtime\Localization\obj\**\*.cs;..\..\Packages\com.weave.platform\Runtime\Localization\bin\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Accessibility\**\*.cs"
+             Exclude="..\..\Packages\com.weave.platform\Runtime\Accessibility\obj\**\*.cs;..\..\Packages\com.weave.platform\Runtime\Accessibility\bin\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Serialization\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Resources\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Capabilities\**\*.cs" />
