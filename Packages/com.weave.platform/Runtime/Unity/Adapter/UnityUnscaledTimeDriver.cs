@@ -20,11 +20,19 @@ namespace Weave.Unity.Adapter
             _playerLoop = playerLoop ?? throw new ArgumentNullException(nameof(playerLoop));
         }
 
+        public void Unbind(WeavePlayerLoop playerLoop)
+        {
+            if (ReferenceEquals(_playerLoop, playerLoop))
+            {
+                _playerLoop = null;
+            }
+        }
+
         private void Update()
         {
             if (_playerLoop == null)
             {
-                throw new InvalidOperationException("The Unity runtime driver requires a player loop binding.");
+                return;
             }
 
             _playerLoop.Run(TimeSpan.FromSeconds(Time.unscaledDeltaTime));

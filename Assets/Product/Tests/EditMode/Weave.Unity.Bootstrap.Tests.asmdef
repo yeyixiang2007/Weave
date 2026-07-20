@@ -3,9 +3,21 @@
   "rootNamespace": "Weave.Product.Tests",
   "references": [
     "VContainer",
+    "Weave.Application",
     "Weave.Contracts",
+    "Weave.GameData",
+    "Weave.Kernel",
     "Weave.Modules",
-    "Weave.Unity.Bootstrap"
+    "Weave.Presentation",
+    "Weave.ReferenceCombat",
+    "Weave.Replay",
+    "Weave.Simulation",
+    "Weave.Unity.Adapter",
+    "Weave.Unity.Bootstrap",
+    "Weave.Unity.Input",
+    "Weave.Unity.InputSystem",
+    "Weave.Unity.Presentation",
+    "Weave.Product.Composition"
   ],
   "includePlatforms": [
     "Editor"

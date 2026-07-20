@@ -8,9 +8,12 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using VContainer;
+using Weave.Product.Composition;
 using Weave.Contracts;
 using Weave.Modules;
+using Weave.Unity.Adapter;
 using Weave.Unity.Bootstrap;
+using Weave.Unity.Input;
 
 namespace Weave.Product.Tests
 {
@@ -49,6 +52,30 @@ namespace Weave.Product.Tests
             finally
             {
                 UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void MissingRuntimeProfileLeavesBootstrapAtSafeEntry()
+        {
+            var root = new GameObject("bootstrap-profile-verifier");
+            root.SetActive(false);
+            try
+            {
+                var scope = root.AddComponent<RootLifetimeScope>();
+
+                scope.Build();
+
+                Assert.That(scope.StartupState, Is.Not.Null);
+                Assert.That(scope.StartupState!.Status, Is.EqualTo(BootstrapStartupStatus.Rejected));
+                Assert.That(
+                    scope.StartupState.Diagnostics.Select(diagnostic => diagnostic.Code),
+                    Does.Contain("bootstrap.profile.missing"));
+                Assert.That(scope.StartupState.TryMarkStarting(), Is.False);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
             }
         }
 
@@ -96,7 +123,7 @@ namespace Weave.Product.Tests
                 serializedScope.FindProperty("runtimeProfile").objectReferenceValue = profile;
                 serializedScope.ApplyModifiedPropertiesWithoutUndo();
 
-                root.SetActive(true);
+                scope.Build();
 
                 Assert.That(scope.StartupState, Is.Not.Null);
                 Assert.That(scope.StartupState!.Status, Is.EqualTo(BootstrapStartupStatus.Rejected));
@@ -161,7 +188,7 @@ namespace Weave.Product.Tests
             state.Reject(diagnostics);
 
             Assert.That(state.Status, Is.EqualTo(BootstrapStartupStatus.Rejected));
-            Assert.That(state.Diagnostics, Has.Count.EqualTo(2));
+            Assert.That(state.Diagnostics.Count, Is.EqualTo(2));
             Assert.That(
                 state.Diagnostics.Select(diagnostic => diagnostic.Code),
                 Is.EqualTo(new[] { "bootstrap.verifier.2", "bootstrap.verifier.3" }));
@@ -185,6 +212,12 @@ namespace Weave.Product.Tests
                     .ToArray();
                 Assert.That(scopes, Has.Length.EqualTo(1));
 
+                var roots = scene.GetRootGameObjects();
+                Assert.That(FindComponents<UnityUnscaledTimeDriver>(roots), Has.Length.EqualTo(1));
+                Assert.That(FindComponents<InputSystemActionAdapter>(roots), Has.Length.EqualTo(1));
+                Assert.That(FindComponents<ReferenceCombatCueView>(roots), Has.Length.EqualTo(1));
+                Assert.That(FindComponents<BootstrapStatusView>(roots), Has.Length.EqualTo(1));
+
                 var serializedScope = new SerializedObject(scopes.Single());
                 var profile = serializedScope.FindProperty("runtimeProfile").objectReferenceValue as RuntimeProfileAsset;
                 Assert.That(profile, Is.Not.Null);
@@ -195,6 +228,11 @@ namespace Weave.Product.Tests
                 EditorSceneManager.CloseScene(scene, true);
             }
         }
+
+        private static T[] FindComponents<T>(GameObject[] roots)
+            where T : Component => roots
+                .SelectMany(root => root.GetComponentsInChildren<T>(true))
+                .ToArray();
 
         private static void AssignComposition(RuntimeProfileAsset profile, ProductCompositionAsset composition)
         {

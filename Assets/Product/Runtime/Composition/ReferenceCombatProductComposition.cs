@@ -2,10 +2,14 @@
 
 using System;
 using VContainer;
+using VContainer.Unity;
 using Weave.Modules;
 using Weave.ReferenceCombat;
 using Weave.Simulation;
+using Weave.Unity.Adapter;
 using Weave.Unity.Bootstrap;
+using Weave.Unity.Input;
+using Weave.Unity.SceneFlow;
 
 namespace Weave.Product.Composition
 {
@@ -17,7 +21,14 @@ namespace Weave.Product.Composition
 
         public override void Register(IContainerBuilder builder, RuntimeProfileAsset runtimeProfile)
         {
-            builder.Register<ReferenceCombatApplication>(_ => CreateApplication(), Lifetime.Singleton);
+            builder.RegisterInstance(CreateApplication());
+            builder.Register<IMainThreadDispatcher, MainThreadDispatcher>(Lifetime.Singleton);
+            builder.Register<ISceneLoadBackend, UnityAdditiveSceneBackend>(Lifetime.Singleton);
+            builder.Register<SceneFlowCoordinator>(Lifetime.Singleton);
+            builder.RegisterComponentInHierarchy<UnityUnscaledTimeDriver>();
+            builder.RegisterComponentInHierarchy<InputSystemActionAdapter>();
+            builder.RegisterComponentInHierarchy<ReferenceCombatCueView>();
+            builder.RegisterEntryPoint<ReferenceCombatRuntimeCoordinator>(Lifetime.Singleton);
         }
 
         private static ReferenceCombatApplication CreateApplication()

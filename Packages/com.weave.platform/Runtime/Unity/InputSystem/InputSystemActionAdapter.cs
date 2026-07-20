@@ -67,6 +67,11 @@ namespace Weave.Unity.Input
 
         private void OnDestroy()
         {
+            Shutdown();
+        }
+
+        public void Shutdown()
+        {
             StopListening();
             _commandAdapter = null;
             _actionMap = null;
