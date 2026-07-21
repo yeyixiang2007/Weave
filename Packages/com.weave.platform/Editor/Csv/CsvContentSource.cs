@@ -93,7 +93,8 @@ namespace Weave.Editor.Csv
                         Source,
                         csv.GetField(ContentIdHeader) ?? string.Empty,
                         csv.GetField(SchemaHeader) ?? string.Empty,
-                        values));
+                        values,
+                        (int)csv.Context.Parser.Row));
                 }
 
                 return rows;

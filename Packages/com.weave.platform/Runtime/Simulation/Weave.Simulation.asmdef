@@ -3,6 +3,7 @@
   "rootNamespace": "Weave.Simulation",
   "references": [
     "Weave.Contracts",
+    "Weave.GameData",
     "Weave.Kernel"
   ],
   "autoReferenced": true,

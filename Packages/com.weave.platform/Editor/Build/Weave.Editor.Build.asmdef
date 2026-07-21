@@ -4,8 +4,10 @@
   "references": [
     "Weave.Contracts",
     "Weave.Editor.Core",
+    "Weave.Editor.Csv",
     "Weave.GameData",
-    "Weave.Serialization"
+    "Weave.Serialization",
+    "Weave.Simulation"
   ],
   "includePlatforms": [
     "Editor"

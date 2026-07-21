@@ -232,19 +232,19 @@ namespace Weave.Tests
                 LoadCount++;
                 if (WaitForCancellation && !IgnoreCancellation)
                 {
-                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
                 }
 
                 if (_loadGate != null)
                 {
                     if (IgnoreCancellation)
                     {
-                        await _loadGate.Task;
+                        await _loadGate.Task.ConfigureAwait(false);
                     }
                     else
                     {
                         var cancelled = Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-                        if (await Task.WhenAny(_loadGate.Task, cancelled) != _loadGate.Task)
+                        if (await Task.WhenAny(_loadGate.Task, cancelled).ConfigureAwait(false) != _loadGate.Task)
                             cancellationToken.ThrowIfCancellationRequested();
                     }
                 }

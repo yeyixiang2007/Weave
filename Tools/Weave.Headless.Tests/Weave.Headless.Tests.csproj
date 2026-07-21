@@ -10,32 +10,28 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Kernel\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Contracts\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Modules\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Messaging\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Application\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\GameData\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Replay\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Foundation\Kernel\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Foundation\Contracts\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Foundation\Modules\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Foundation\Messaging\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Gameplay\Application\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Gameplay\GameData\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Gameplay\Replay\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Simulation\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Presentation\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Binding\**\*.cs"
-             Exclude="..\..\Packages\com.weave.platform\Runtime\Binding\obj\**\*.cs;..\..\Packages\com.weave.platform\Runtime\Binding\bin\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\UI\**\*.cs"
-             Exclude="..\..\Packages\com.weave.platform\Runtime\UI\obj\**\*.cs;..\..\Packages\com.weave.platform\Runtime\UI\bin\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Localization\**\*.cs"
-             Exclude="..\..\Packages\com.weave.platform\Runtime\Localization\obj\**\*.cs;..\..\Packages\com.weave.platform\Runtime\Localization\bin\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Accessibility\**\*.cs"
-             Exclude="..\..\Packages\com.weave.platform\Runtime\Accessibility\obj\**\*.cs;..\..\Packages\com.weave.platform\Runtime\Accessibility\bin\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Serialization\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Resources\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Capabilities\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\Presentation\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\Binding\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\UI\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\Localization\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\Accessibility\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Platform\Serialization\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Platform\Resources\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Platform\Persistence\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Unity\Input\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Unity\Adapter\**\*.cs"
              Exclude="..\..\Packages\com.weave.platform\Runtime\Unity\Adapter\UnityUnscaledTimeDriver.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Unity\Presentation\**\*.cs"
              Exclude="..\..\Packages\com.weave.platform\Runtime\Unity\Presentation\UnityAudioVfxBackends.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Editor\**\*.cs" Exclude="..\..\Packages\com.weave.platform\Editor\UnityContent\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Editor\**\*.cs" Exclude="..\..\Packages\com.weave.platform\Editor\UnityContent\**\*.cs;..\..\Packages\com.weave.platform\Editor\Workbench\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Tests\EditMode\**\*.cs"
              Exclude="..\..\Packages\com.weave.platform\Tests\EditMode\UnityAssetBindingTests.cs;..\..\Packages\com.weave.platform\Tests\EditMode\BindingFixtureAsset.cs;..\..\Packages\com.weave.platform\Tests\EditMode\UnityPresentation\UnityAudioVfxBackendTests.cs" />
     <Compile Include="..\..\Assets\Weave.ReferenceCombat\**\*.cs" />

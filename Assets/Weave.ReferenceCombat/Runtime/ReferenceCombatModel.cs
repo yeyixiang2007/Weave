@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Weave.Contracts;
+using Weave.Simulation.StatusEffects;
 
 namespace Weave.ReferenceCombat
 {
@@ -199,6 +200,8 @@ namespace Weave.ReferenceCombat
 
         public IReadOnlyList<CombatEvent> Events => _eventView;
 
+        internal StatusEffectState PlatformStatusEffects { get; } = new StatusEffectState();
+
         internal void AddCombatant(EntityId id, int health)
         {
             VerifyWriter();
@@ -252,6 +255,13 @@ namespace Weave.ReferenceCombat
         {
             VerifyWriter();
             _effects.Remove(effect);
+        }
+
+        internal void ReplaceEffects(IEnumerable<ActiveStatusEffect> effects)
+        {
+            VerifyWriter();
+            _effects.Clear();
+            _effects.AddRange(effects);
         }
 
         internal IReadOnlyList<ActiveStatusEffect> EffectEntries()
@@ -309,6 +319,8 @@ namespace Weave.ReferenceCombat
                     effect.RemainingTicks));
             }
 
+            copy.PlatformStatusEffects.Restore(PlatformStatusEffects);
+
             copy._events.AddRange(_events);
             return copy;
         }
@@ -334,6 +346,8 @@ namespace Weave.ReferenceCombat
                     effect.Stacks,
                     effect.RemainingTicks));
             }
+
+            PlatformStatusEffects.Restore(source.PlatformStatusEffects);
 
             _events.AddRange(source._events);
         }

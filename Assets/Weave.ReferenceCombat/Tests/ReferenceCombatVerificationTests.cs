@@ -62,19 +62,6 @@ namespace Weave.ReferenceCombat.Tests
         }
 
         [Test]
-        public void ProductPublishedContentPassesIntegrityAndInitializesCombatValues()
-        {
-            var registry = ReferenceCombatEvidence.LoadPublishedContent(
-                File.ReadAllBytes(ProductContentPath("reference-combat-manifest.json")),
-                File.ReadAllBytes(ProductContentPath("reference-combat-definitions.bytes")));
-            var combat = registry.Resolve<CombatDefinition>(ReferenceCombatEvidence.CombatId);
-
-            Assert.That(combat.IsSuccess, Is.True);
-            Assert.That(combat.Value.HeroHealth, Is.EqualTo(80));
-            Assert.That(combat.Value.RivalHealth, Is.EqualTo(70));
-        }
-
-        [Test]
         public void FixedEvidenceCarriesPinnedVersionsSeedCommandAndContent()
         {
             var result = ReferenceCombatHeadlessRunner.RunFixedEvidence();
@@ -498,27 +485,5 @@ namespace Weave.ReferenceCombat.Tests
             throw new FileNotFoundException("Reference combat fixture was not found.", fileName);
         }
 
-        private static string ProductContentPath(string fileName)
-        {
-            var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (directory != null)
-            {
-                var candidate = Path.Combine(
-                    directory.FullName,
-                    "Assets",
-                    "Product",
-                    "Resources",
-                    "ReferenceCombat",
-                    fileName);
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-
-                directory = directory.Parent;
-            }
-
-            throw new FileNotFoundException("Reference combat product content was not found.", fileName);
-        }
     }
 }

@@ -35,7 +35,8 @@ namespace Weave.Editor.Core
             string source,
             string contentId,
             string schema,
-            IReadOnlyDictionary<string, string> values)
+            IReadOnlyDictionary<string, string> values,
+            int line = 0)
         {
             Source = Require(source, nameof(source));
             ContentId = Require(contentId, nameof(contentId));
@@ -47,6 +48,8 @@ namespace Weave.Editor.Core
 
             _values = new ReadOnlyDictionary<string, string>(
                 new Dictionary<string, string>(values, StringComparer.Ordinal));
+            if (line < 0) throw new ArgumentOutOfRangeException(nameof(line));
+            Line = line;
         }
 
         public string Source { get; }
@@ -56,6 +59,7 @@ namespace Weave.Editor.Core
         public string Schema { get; }
 
         public IReadOnlyDictionary<string, string> Values => _values;
+        public int Line { get; }
 
         public bool TryGetValue(string field, out string value) =>
             _values.TryGetValue(field, out value!);

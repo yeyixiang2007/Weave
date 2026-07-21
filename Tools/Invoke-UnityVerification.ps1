@@ -31,19 +31,27 @@ function Invoke-UnityTests([string]$platform, [bool]$useGraphics) {
     if (-not $useGraphics) { $arguments = @('-nographics') + $arguments }
     $process = Start-Process -FilePath $UnityEditorPath -ArgumentList $arguments -WindowStyle Hidden -PassThru
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
-    while ((Get-Date) -lt $deadline -and -not (Test-Path -LiteralPath $resultPath) -and -not $process.HasExited) {
+    # Unity creates the result path before the XML is complete on some 2022 LTS runners.
+    # Treat a readable test-run node as the completion signal, not mere file existence.
+    $run = $null
+    while ((Get-Date) -lt $deadline -and -not $process.HasExited -and $null -eq $run) {
         Start-Sleep -Milliseconds 500
         $process.Refresh()
+        if (Test-Path -LiteralPath $resultPath) {
+            try {
+                [xml]$candidate = Get-Content -LiteralPath $resultPath
+                $run = $candidate.SelectSingleNode('/test-run')
+            }
+            catch { $run = $null }
+        }
     }
-    if (-not (Test-Path -LiteralPath $resultPath)) {
+    if ($null -eq $run) {
         if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
         throw "Unity $platform verification did not produce a result report."
     }
-    [xml]$results = Get-Content -LiteralPath $resultPath
-    $run = $results.SelectSingleNode('/test-run')
-    if ($run.GetAttribute('result') -ne 'Passed') {
+    if ($null -eq $run -or $run.GetAttribute('result') -ne 'Passed' -or [int]$run.GetAttribute('total') -le 0) {
         if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-        throw "Unity $platform verification failed. See '$resultPath'."
+        throw "Unity $platform verification failed or discovered no tests. See '$resultPath'."
     }
     if (Select-String -LiteralPath $logPath -Pattern 'warning CS\d+' -Quiet) {
         if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
@@ -52,6 +60,6 @@ function Invoke-UnityTests([string]$platform, [bool]$useGraphics) {
     if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
 }
 
-Invoke-UnityTests 'EditMode' $false
+Invoke-UnityTests 'EditMode' $true
 Invoke-UnityTests 'PlayMode' $true
 Write-Output 'Unity verification passed.'

@@ -1,0 +1,19 @@
+{
+  "name": "Weave.Editor.Workbench",
+  "rootNamespace": "Weave.Editor.Workbench",
+  "references": [
+    "Weave.Editor.Core",
+    "Weave.Editor.Build",
+    "Weave.Simulation",
+    "Weave.Persistence",
+    "Weave.UI",
+    "Weave.GameData",
+    "Weave.Contracts"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

@@ -8,6 +8,7 @@ using System.Text;
 using Weave.Contracts;
 using Weave.GameData;
 using Weave.Simulation;
+using PlatformStatus = Weave.Simulation.StatusEffects;
 
 namespace Weave.ReferenceCombat
 {
@@ -21,6 +22,7 @@ namespace Weave.ReferenceCombat
         private readonly ContentId _combatDefinitionId;
         private readonly int _effectOperationBudget;
         private readonly int _effectRecursionBudget;
+        private readonly PlatformStatus.StatusEffectSystem _statusEffects;
         private readonly IReadOnlyList<ICombatEventHandler> _handlers;
         private readonly HashSet<long> _deliveredEvents = new HashSet<long>();
         private readonly SingleWriterGuard _runtimeNoteWriter = new SingleWriterGuard();
@@ -37,6 +39,7 @@ namespace Weave.ReferenceCombat
             _combatDefinitionId = combatDefinitionId;
             _effectOperationBudget = effectOperationBudget;
             _effectRecursionBudget = effectRecursionBudget;
+            _statusEffects = new PlatformStatus.StatusEffectSystem(effectOperationBudget, effectOperationBudget, effectRecursionBudget);
             var sortedHandlers = new List<ICombatEventHandler>(handlers ?? Array.Empty<ICombatEventHandler>());
             sortedHandlers.Sort((left, right) => string.CompareOrdinal(left.StableKey, right.StableKey));
             for (var index = 1; index < sortedHandlers.Count; index++)
@@ -108,7 +111,7 @@ namespace Weave.ReferenceCombat
                 target.Health = Math.Max(0, target.Health - damage);
                 AddEvent(draft, context.Tick.Value, CombatEventKind.StrikeResolved, strike.Target, _combatDefinitionId, damage);
                 var combat = Resolve<CombatDefinition>(_combatDefinitionId);
-                if (!TryApplyEffectTree(draft, strike.Attacker, strike.Target, combat.StrikeEffect, context.Tick.Value))
+                if (!TryApplyEffectTree(draft, strike.Attacker, strike.Target, combat.StrikeEffect, context))
                 {
                     return CommandApplication.Rejected("effect.budget.exhausted");
                 }
@@ -120,7 +123,7 @@ namespace Weave.ReferenceCombat
                     return CommandApplication.Rejected("combatant.missing");
                 }
 
-                if (!TryApplyEffectTree(draft, apply.Source, apply.Target, apply.EffectId, context.Tick.Value))
+                if (!TryApplyEffectTree(draft, apply.Source, apply.Target, apply.EffectId, context))
                 {
                     return CommandApplication.Rejected("effect.budget.exhausted");
                 }
@@ -138,7 +141,7 @@ namespace Weave.ReferenceCombat
         {
             if (phase == TickPhase.ScheduledEffects)
             {
-                AdvanceEffects(state, context.Tick.Value);
+                AdvanceEffects(state, context);
             }
             else if (phase == TickPhase.BackgroundSynchronization)
             {
@@ -196,68 +199,98 @@ namespace Weave.ReferenceCombat
             EntityId source,
             EntityId target,
             ContentId rootEffect,
-            long tick)
+            SimulationContext context)
         {
-            var budget = new EffectExecutionBudget(_effectOperationBudget, _effectRecursionBudget);
-            return TryApplyEffect(draft, source, target, rootEffect, tick, 0, budget);
+            EnsurePlatformEffects(draft, context.Tick.Value);
+            var result = _statusEffects.Apply(
+                new PlatformStatus.StatusApplyRequest(rootEffect, source, target, rootEffect.Value),
+                new CombatStatusRuntime(this, draft, context.Tick.Value),
+                context);
+            SyncLegacyEffects(draft, context.Tick.Value);
+            if (!result.Succeeded)
+            {
+                LastBudgetDiagnostic = new EffectBudgetDiagnostic(rootEffect, target, _effectRecursionBudget, result.Operations);
+            }
+            return result.Succeeded;
         }
 
-        private bool TryApplyEffect(
-            ReferenceCombatState draft,
-            EntityId source,
-            EntityId target,
-            ContentId effectId,
-            long tick,
-            int depth,
-            EffectExecutionBudget budget)
-        {
-            if (!budget.TryConsume(depth))
-            {
-                LastBudgetDiagnostic = new EffectBudgetDiagnostic(effectId, target, depth, budget.ConsumedOperations);
-                return false;
-            }
-
-            var definition = Resolve<StatusEffectDefinition>(effectId);
-            var active = draft.FindEffect(effectId, target);
-            if (active == null)
-            {
-                draft.AddEffect(new ActiveStatusEffect(effectId, source, target, 1, definition.DurationTicks));
-                AddEvent(draft, tick, CombatEventKind.StatusApplied, target, effectId, 1);
-            }
-            else
-            {
-                active.Stacks = Math.Min(definition.MaximumStacks, active.Stacks + 1);
-                active.RemainingTicks = definition.DurationTicks;
-                AddEvent(draft, tick, CombatEventKind.StatusRefreshed, target, effectId, active.Stacks);
-            }
-
-            return !definition.TriggeredEffect.HasValue
-                || TryApplyEffect(draft, source, target, definition.TriggeredEffect.Value, tick, depth + 1, budget);
-        }
-
-        private void AdvanceEffects(ReferenceCombatState state, long tick)
+        private void AdvanceEffects(ReferenceCombatState state, SimulationContext context)
         {
             var draft = state.Copy();
-            var effects = SortedEffects(draft.EffectEntries());
-            foreach (var effect in effects)
-            {
-                var definition = Resolve<StatusEffectDefinition>(effect.DefinitionId);
-                var amount = checked(definition.PeriodicDamage * effect.Stacks);
-                if (amount != 0 && draft.TryGetCombatant(effect.Target, out var target))
-                {
-                    target.Health = Math.Max(0, target.Health - amount);
-                    AddEvent(draft, tick, CombatEventKind.PeriodicDamage, effect.Target, effect.DefinitionId, amount);
-                }
+            EnsurePlatformEffects(draft, context.Tick.Value - 1);
+            _statusEffects.Advance(new CombatStatusRuntime(this, draft, context.Tick.Value), context);
+            SyncLegacyEffects(draft, context.Tick.Value);
+            state.ReplaceWith(draft);
+        }
 
-                effect.RemainingTicks--;
-                if (effect.RemainingTicks == 0)
+        private void EnsurePlatformEffects(ReferenceCombatState state, long tick)
+        {
+            if (state.PlatformStatusEffects.Instances.Count != 0 || state.Effects.Count == 0) return;
+            var snapshots = new List<PlatformStatus.StatusEffectSnapshot>();
+            ulong sequence = 0;
+            foreach (var effect in SortedEffects(state.EffectEntries()))
+            {
+                snapshots.Add(new PlatformStatus.StatusEffectSnapshot(++sequence, effect.DefinitionId, effect.Source, effect.Target, effect.Stacks, tick, checked(tick + effect.RemainingTicks), checked(tick + 1)));
+            }
+            state.PlatformStatusEffects.Restore(snapshots);
+        }
+
+        private static void SyncLegacyEffects(ReferenceCombatState state, long tick)
+        {
+            var effects = new List<ActiveStatusEffect>();
+            foreach (var status in state.PlatformStatusEffects.Instances)
+            {
+                var remaining = status.ExpiresAtTick == long.MaxValue ? int.MaxValue : checked((int)Math.Max(0, status.ExpiresAtTick - tick));
+                effects.Add(new ActiveStatusEffect(status.DefinitionId, status.Source, status.Owner, status.Stacks, remaining));
+            }
+            state.ReplaceEffects(SortedEffects(effects));
+        }
+
+        private PlatformStatus.StatusEffectDefinition ResolvePlatformStatus(ContentId id)
+        {
+            var definition = Resolve<StatusEffectDefinition>(id);
+            var actions = new List<PlatformStatus.StatusActionDefinition>();
+            if (definition.TriggeredEffect.HasValue) actions.Add(new PlatformStatus.StatusActionDefinition(PlatformStatus.StatusActionKind.ApplyStatus, definition.TriggeredEffect, 0, "reference-combat.triggered"));
+            var triggers = new List<PlatformStatus.StatusTriggerDefinition>();
+            if (actions.Count > 0)
+            {
+                triggers.Add(new PlatformStatus.StatusTriggerDefinition(PlatformStatus.StatusSignalKind.Applied, null, 0, actions));
+                triggers.Add(new PlatformStatus.StatusTriggerDefinition(PlatformStatus.StatusSignalKind.Refreshed, null, 0, actions));
+            }
+            if (definition.PeriodicDamage != 0) triggers.Add(new PlatformStatus.StatusTriggerDefinition(PlatformStatus.StatusSignalKind.Interval, null, 0, new[] { new PlatformStatus.StatusActionDefinition(PlatformStatus.StatusActionKind.InvokeOperation, new ContentId("reference-combat.periodic-damage"), 0, "reference-combat.periodic-damage") }));
+            return new PlatformStatus.StatusEffectDefinition(id, PlatformStatus.StatusLifetimeKind.FixedTicks, definition.DurationTicks, definition.PeriodicDamage == 0 ? 0 : 1, PlatformStatus.StatusStackingPolicy.AddStacks, definition.MaximumStacks, Array.Empty<PlatformStatus.StatusModifier>(), triggers);
+        }
+
+        private sealed class CombatStatusRuntime : PlatformStatus.IStatusEffectRuntime
+        {
+            private readonly ReferenceCombatRuleSet _ruleSet; private readonly ReferenceCombatState _state; private readonly long _tick;
+            public CombatStatusRuntime(ReferenceCombatRuleSet ruleSet, ReferenceCombatState state, long tick) { _ruleSet = ruleSet; _state = state; _tick = tick; }
+            public PlatformStatus.StatusEffectState StatusEffects => _state.PlatformStatusEffects;
+            public PlatformStatus.StatusEffectDefinition ResolveStatus(ContentId definitionId) => _ruleSet.ResolvePlatformStatus(definitionId);
+            public bool Exists(EntityId entity) => _state.HasCombatant(entity);
+            public void Execute(in PlatformStatus.StatusOperationRequest request)
+            {
+                if (!request.OperationId.Equals(new ContentId("reference-combat.periodic-damage"))) throw new InvalidOperationException("Unsupported reference combat status operation.");
+                foreach (var effect in _state.PlatformStatusEffects.Instances)
                 {
-                    draft.RemoveEffect(effect);
-                    AddEvent(draft, tick, CombatEventKind.StatusExpired, effect.Target, effect.DefinitionId, 0);
+                    if (!effect.Id.Equals(request.InstanceId)) continue;
+                    var definition = _ruleSet.Resolve<StatusEffectDefinition>(effect.DefinitionId);
+                    var amount = checked(definition.PeriodicDamage * effect.Stacks);
+                    if (_state.TryGetCombatant(effect.Owner, out var target)) { target.Health = Math.Max(0, target.Health - amount); AddEvent(_state, _tick, CombatEventKind.PeriodicDamage, effect.Owner, effect.DefinitionId, amount); }
+                    return;
                 }
             }
-
-            state.ReplaceWith(draft);
+            public void Emit(in PlatformStatus.StatusSignal signal)
+            {
+                if (signal.Kind != PlatformStatus.StatusSignalKind.Applied && signal.Kind != PlatformStatus.StatusSignalKind.Refreshed && signal.Kind != PlatformStatus.StatusSignalKind.Expired) return;
+                foreach (var effect in _state.PlatformStatusEffects.Instances)
+                {
+                    if (effect.Id.Value != (ulong)signal.Sequence) continue;
+                    var kind = signal.Kind == PlatformStatus.StatusSignalKind.Applied ? CombatEventKind.StatusApplied : signal.Kind == PlatformStatus.StatusSignalKind.Refreshed ? CombatEventKind.StatusRefreshed : CombatEventKind.StatusExpired;
+                    AddEvent(_state, _tick, kind, effect.Owner, effect.DefinitionId, signal.Kind == PlatformStatus.StatusSignalKind.Expired ? 0 : effect.Stacks);
+                    return;
+                }
+            }
         }
 
         private int ResolveDamage(ReferenceCombatState state, StrikeCommand command)
