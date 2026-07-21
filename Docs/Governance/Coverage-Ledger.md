@@ -53,6 +53,8 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | `77467ac` | Real UGUI Overview to Details to confirmation flow with Gamepad Back, Submit, localization, RTL, Safe Area, and reduced motion | `ReferenceCombatNavigationPlayModeTests` |
 | `b98ea96` | Modal isolation rejects page stack mutation, restores focus after failed entry, and blocks pointer input while preserving the rendered page | `OpenModalRejectsPageStackMutationUntilModalCloses`; `FailedModalEnterRestoresPageFocus`; `ModalCancelBlocksPageInputAndRestoresTriggerFocus` |
 | `e5a6881` | Failed navigation restores focus only while the Router still owns the original entry and ignores late Enter completion after hard teardown | `CloseDuringDeferredModalEnterDoesNotRestoreReleasedPageFocus` |
+| `fbb12c4` | Typed property, list, command, scheduler, and screen-context binding drive incremental Reference Combat rows and commands without reflection | `BindingCoreContractTests`; `UIRouterContractTests`; full UI regression |
+| `c9434a8` | ContentId-backed Addressables Details and Confirmation views use owned handles, cancellable transitions, graceful close, stable focus, and product lifecycle release | `UIViewRouterContractTests`; `ReferenceCombatNavigationPlayModeTests`; full UI regression and Golden |
 | `b2995b1` | Stable StrikeImpact ContentIds load real audio and VFX assets through the official Addressables adapter, with reproducible catalog and player-content builds | Addressables content build; `AddressablesAssetProviderTests`; StrikeImpact PlayMode |
 | `c066794` | Bounded AudioSource and ParticleSystem adapters consume committed StrikeImpact cues with cancellation, policy skips, pooling, diagnostics, fault isolation, and deterministic disposal | `UnityAudioVfxBackendTests`; `RuntimeChainTests`; StrikeImpact PlayMode |
 | `6466967` | Real StrikeImpact page-flow verification covers Addressables playback, preference isolation, capacity pressure, backend cancellation and failure, long-loop collection, and runtime resource release | `ReferenceCombatStrikeImpactPlayModeTests`; `UnityAudioVfxBackendTests`; `RuntimeChainTests`; `PresentationFrameSystemTests` |
@@ -74,9 +76,10 @@ Networking and a general-purpose Simulation framework remain outside this delive
 
 | Gate | Command or Evidence | Result |
 |---|---|---|
-| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, 201 tests |
-| Unity EditMode | `Build/strike-presentation-full-editmode-results.xml` | Pass, 225 tests |
-| Unity PlayMode | `Build/strike-presentation-full-playmode-results.xml` | Pass, 30 tests |
+| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, 215 tests |
+| Unity EditMode | `Build/ui-view-full-editmode-results.xml` | Pass, 239 tests |
+| Unity PlayMode | `Build/ui-view-full-playmode-results.xml` | Pass, 30 tests |
+| UI View Contract | `Build/ui-view-contract-results.xml` | Pass, 5 tests |
 | StrikeImpact PlayMode | `Build/strike-presentation-playmode-results.xml` | Pass, real Addressables audio and VFX, bounded churn, and release |
 | Addressables content | `Build/strike-presentation-addressables.log` | Pass, player content built successfully with Addressables 1.21.21 |
 | UI navigation Contract | `Build/ui-navigation-contract-results.xml` | Pass, 20 tests |
@@ -201,7 +204,7 @@ Snapshots capture immutable authoritative product state and its hash. This deliv
 
 The base determinism contract is scoped to the declared Headless and Unity compatibility matrix. It does not claim lockstep networking, cross-architecture floating-point equivalence, or Unity Physics determinism.
 
-The UI delivery does not yet include ContentId-backed View factories or View handles, Addressables ownership for View assets, an asynchronous transition driver or graceful `CloseAsync`, generalized layers beyond page and Modal, deep links, generalized property, list, command, or batch binding primitives, a runtime UI diagnostics inspector or telemetry pipeline, or additional UI Backend adapters. View assets are Backend-specific by design; only Router, ViewModel, flow actions, and stable UI and Localization contracts are replaceable.
+The UI delivery now includes typed property, list, and command binding, ContentId-backed View handles, Addressables ownership for the Details and Confirmation View assets, cancellable transitions, and graceful `CloseAsync`. It does not include generalized layers beyond page and Modal, deep links, view caching, virtual lists, a runtime UI diagnostics inspector or telemetry pipeline, or additional UI Backend adapters. View assets are Backend-specific by design; only Router, ViewModel, flow actions, and stable UI and Localization contracts are replaceable.
 
 The presentation delivery is limited to StrikeImpact AudioSource and ParticleSystem adapters. It does not claim music direction, camera control, animation control, haptics, subtitles, remote content delivery, FMOD, Wwise, or another Audio/VFX Backend. Presentation asset handles and Unity objects remain adapter-owned; no ViewModel retains them.
 
@@ -212,6 +215,17 @@ The content closure was independently rechecked after implementation by `coverag
 The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` and `./Tools/Verify-ImplementationNaming.ps1`. Current Unity EditMode evidence is stored in `Build/strike-presentation-full-editmode-results.xml`; current Unity PlayMode evidence is stored in `Build/strike-presentation-full-playmode-results.xml`. Addressables player-content evidence is stored in `Build/strike-presentation-addressables.log`. Golden content evidence is stored under `Packages/com.weave.platform/Tests/Fixtures/GameData/`, and rendered UI evidence is stored in `Assets/Product/Tests/Fixtures/desktop-landscape-reference-combat.png`. Independent verification reports Pass against the current committed content, UI, localization, accessibility, and StrikeImpact presentation closure.
 
 ## Current Delivery Evidence
+
+## View Lifecycle Delivery
+
+| Capability | Disposition | Evidence |
+|---|---|---|
+| ContentId View creation contract and ownership | Delivered | `IUIViewFactory`, `IUIViewHandle`, `UIViewDiagnostics`, and ContentId-bearing screen definitions keep public UI contracts free of Unity and Addressables types. Router-created handles are owned by `UIScreenScope` and release idempotently after late completion or close. |
+| Cancellable transition and graceful close contract | Delivered | `IUITransitionDriver`, explicit Enter, Exit, Suspend, and Resume kinds, `UITransitionContext`, and `UIRouter.CloseAsync` separate navigation commitment from visual completion. `Close` remains non-blocking hard teardown. |
+| UGUI Addressables adapter | Delivered | `AddressablesUGUIViewFactory` uses the existing `IAssetProvider`, releases asset handles after binding or instantiation failure, and keeps the prefab root behind `IUIViewHandle`. `CanvasGroupTransitionDriver` blocks interaction independently of alpha and observes reduced motion. |
+| View factory cancellation and disposal verification | Verified | `UIViewRouterContractTests` covers successful ContentId creation, transition-before-commit, cancelled Enter, failed Exit ownership, late view disposal, and graceful close cleanup. |
+| Product Details and Confirmation Addressables prefabs | Delivered | The reference combat flow resolves both Backend-specific prefabs through the Addressables catalog, binds their typed ViewModels, applies page and Modal presentation semantics, preserves focus, and releases instances and asset handles. |
+| Deferred UI scope | Not implemented | Generalized layers, deep links, view caching, virtual lists, extra backends, and an editor diagnostics inspector remain outside this delivery. |
 
 ## Typed Binding Delivery
 
@@ -224,11 +238,11 @@ The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Head
 | Binding lifecycle | Delivered | `BindingScope` owns property and collection observations, replaces same-slot leases safely, and cancels pending scheduled work during disposal. |
 | Typed screen request | Delivered | Generic screen definitions and requests validate binding-context type before a Backend open operation. |
 | Reference Combat binding flow | Delivered | Combatant rows receive incremental mutations; selection updates detail availability; Details and confirmation buttons use commands; removed selections use an explicit focus fallback. |
-| Binding verification | Verified at compile time | `BindingCoreContractTests`, `UIRouterContractTests`, `Weave.Tests.EditMode.csproj`, `Weave.ReferenceCombat.csproj`, `Weave.UI.csproj`, and `Weave.Unity.Adapter.csproj` build without errors. Unity test execution remains pending local license access. |
+| Binding verification | Verified | `BindingCoreContractTests`, `UIRouterContractTests`, full Unity EditMode, navigation PlayMode, and the representative Golden exercise property, list, command, scheduler, incremental rows, focus, and disposal behavior. |
 
-The UI boundary intentionally still excludes Addressables-backed View creation, transition driving, generalized layers, deep links, virtual lists, generalized diffing, additional Backends, and an Editor diagnostics inspector.
+The UI boundary intentionally still excludes generalized layers, deep links, view caching, virtual lists, generalized diffing, additional Backends, and an Editor diagnostics inspector.
 
-`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 201 tests. Unity EditMode verification passes 225 tests in `Build/strike-presentation-full-editmode-results.xml`; full-project Unity PlayMode verification passes 30 tests in `Build/strike-presentation-full-playmode-results.xml`. The focused StrikeImpact PlayMode suite passes 4 tests, the Addressables player-content build succeeds, and the representative desktop landscape Golden passes in the full regression. The Golden baseline and latest actual image have the identical SHA-256 hash `6BEA6E2B65EA6A1FB4B29A7BDDDE8460A777C86E43B2445949A50AD7EA730389`.
+`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 215 tests. Unity EditMode verification passes 239 tests in `Build/ui-view-full-editmode-results.xml`; full-project Unity PlayMode verification passes 30 tests in `Build/ui-view-full-playmode-results.xml`. The focused View Router Contract passes 5 tests, navigation PlayMode passes 8 tests, the focused Golden passes 1 test, and the Addressables player-content build succeeds. The representative desktop landscape rendering is nonblank and passes the declared visual tolerance against its baseline.
 
 The replaceable UI Backend and Localization Adapter are exercised through real page and Modal navigation, cancellation, capability rejection, open-page text and layout replacement, scene changes, long RTL content, Gamepad and pointer input isolation, reduced motion, preference persistence, owner-thread dispatch, Backend replacement, and repeated navigation. The overview loop covers 128 visits with an 8 MiB retained-memory threshold; the Details and Modal loop covers 32 visits with a 12 MiB threshold. Both force managed collection and verify release of bindings, screen scopes, Unity objects, scenes, and the persistent Backend EventSystem. ViewModels remain pure C# and retain neither Unity objects nor mutable Domain Entities.
 
