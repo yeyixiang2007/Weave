@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using RTLTMPro;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Weave.Accessibility;
 using Weave.Binding;
@@ -60,10 +61,10 @@ namespace Weave.Product.Composition
             {
                 var binding = scope.Own(new BindingScope());
                 var page = BuildPage(root, binding);
-                binding.Bind(
-                    new BindingSlot("reference-combat.snapshot"),
-                    viewModel.Snapshot,
-                    page.RenderSnapshot);
+                scope.Own(viewModel.Combatants.Observe(page.ApplyCombatantChange, publishCurrent: true));
+                scope.Own(viewModel.Selection.Observe(page.ApplySelection));
+                scope.Own(viewModel.OpenDetailsCommand.ObserveCanExecute(
+                    canExecute => page.SetOpenDetailsInteractable(canExecute)));
                 scope.Own(new CallbackSubscription(
                     subscribe: () => _localization.Changed += page.RenderLocalizedContent,
                     unsubscribe: () => _localization.Changed -= page.RenderLocalizedContent));
@@ -160,10 +161,10 @@ namespace Weave.Product.Composition
                 motionNotice);
             english.onClick.AddListener(page.SelectEnglish);
             arabic.onClick.AddListener(page.SelectArabic);
-            strike.onClick.AddListener(page.RequestDetails);
+            strike.onClick.AddListener(page.ExecuteOpenDetails);
             binding.Lifetime.Register(() => english.onClick.RemoveListener(page.SelectEnglish));
             binding.Lifetime.Register(() => arabic.onClick.RemoveListener(page.SelectArabic));
-            binding.Lifetime.Register(() => strike.onClick.RemoveListener(page.RequestDetails));
+            binding.Lifetime.Register(() => strike.onClick.RemoveListener(page.ExecuteOpenDetails));
             return page;
         }
 
@@ -256,7 +257,8 @@ namespace Weave.Product.Composition
             private readonly RectTransform _combatants;
             private readonly Button _strike;
             private readonly TMP_Text _motionNotice;
-            private ReferenceCombatOverviewSnapshot? _snapshot;
+            private readonly List<CombatantOverview> _combatantItems = new List<CombatantOverview>();
+            private readonly List<Button> _combatantRows = new List<Button>();
 
             public PageElements(
                 ReferenceCombatOverviewUGUIScreenFactory owner,
@@ -303,53 +305,64 @@ namespace Weave.Product.Composition
                             : "accessibility.motion.standard",
                         _owner._accessibility.ReduceMotion ? "Reduced motion" : "Standard motion"));
                 ApplyDirection(title.Profile);
-                if (_snapshot != null)
-                {
-                    RenderSnapshot(_snapshot);
-                }
+                RefreshCombatantRows();
             }
 
-            public void RenderSnapshot(ReferenceCombatOverviewSnapshot snapshot)
+            public void ApplyCombatantChange(BindableListChange<CombatantOverview> change)
             {
-                _snapshot = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
-                for (var index = _combatants.childCount - 1; index >= 0; index--)
+                switch (change.Kind)
                 {
-                    UnityEngine.Object.Destroy(_combatants.GetChild(index).gameObject);
+                    case BindableListChangeKind.Add:
+                        _combatantItems.Insert(change.Index, change.NewValue);
+                        _combatantRows.Insert(change.Index, CreateCombatantRow(change.NewValue));
+                        break;
+                    case BindableListChangeKind.Remove:
+                        _combatantItems.RemoveAt(change.Index);
+                        var removed = _combatantRows[change.Index];
+                        _combatantRows.RemoveAt(change.Index);
+                        if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == removed.gameObject)
+                        {
+                            EventSystem.current.SetSelectedGameObject(DefaultFocus);
+                        }
+                        UnityEngine.Object.Destroy(removed.gameObject);
+                        break;
+                    case BindableListChangeKind.Move:
+                        var item = _combatantItems[change.OldIndex];
+                        var row = _combatantRows[change.OldIndex];
+                        _combatantItems.RemoveAt(change.OldIndex);
+                        _combatantRows.RemoveAt(change.OldIndex);
+                        _combatantItems.Insert(change.Index, item);
+                        _combatantRows.Insert(change.Index, row);
+                        row.transform.SetSiblingIndex(change.Index);
+                        break;
+                    case BindableListChangeKind.Replace:
+                        _combatantItems[change.Index] = change.NewValue;
+                        RenderCombatantRow(_combatantRows[change.Index], change.NewValue);
+                        break;
+                    case BindableListChangeKind.Reset:
+                        ResetCombatantRows(change.Snapshot ?? Array.Empty<CombatantOverview>());
+                        break;
                 }
-
-                var profile = _owner._localization.Resolve(new LocalizationRequest(
-                    new LocalizationKey("reference-combat.combatant"),
-                    fallbackText: "Combatant {combatant}: {health} health")).Profile;
-                var rtl = profile.WritingDirection == WritingDirection.RightToLeft;
-                for (var position = 0; position < snapshot.Combatants.Count; position++)
-                {
-                    var sourceIndex = rtl ? snapshot.Combatants.Count - position - 1 : position;
-                    var combatant = snapshot.Combatants[sourceIndex];
-                    var row = _owner.CreateButton("Combatant", _combatants, 720f);
-                    var localized = _owner.Resolve(
-                        "reference-combat.combatant",
-                        "Combatant {combatant}: {health} health",
-                        new LocalizationArgument("combatant", combatant.CombatantId.Value),
-                        new LocalizationArgument("health", combatant.Health));
-                    SetLabel(row, localized);
-                    var colors = row.colors;
-                    if (combatant.IsSelected)
-                    {
-                        colors.normalColor = Primary;
-                    }
-                    else if (combatant.IsAttacker)
-                    {
-                        colors.normalColor = new Color32(52, 68, 75, 255);
-                    }
-                    row.colors = colors;
-                    row.interactable = !combatant.IsAttacker;
-                    var target = combatant.CombatantId;
-                    UnityEngine.Events.UnityAction select = () => _owner._viewModel.SelectTarget(target);
-                    row.onClick.AddListener(select);
-                }
-
-                _strike.interactable = snapshot.CanRequestStrike;
             }
+
+            public void ApplySelection(CombatantSelection selection)
+            {
+                for (var index = 0; index < _combatantItems.Count; index++)
+                {
+                    var combatant = _combatantItems[index];
+                    var selected = selection.Target.HasValue && combatant.CombatantId.Equals(selection.Target.Value);
+                    if (combatant.IsSelected != selected)
+                    {
+                        combatant = new CombatantOverview(combatant.CombatantId, combatant.Health, combatant.IsAttacker, selected);
+                        _combatantItems[index] = combatant;
+                        RenderCombatantRow(_combatantRows[index], combatant);
+                    }
+                }
+            }
+
+            public void SetOpenDetailsInteractable(bool canExecute) => _strike.interactable = canExecute;
+
+            public void ExecuteOpenDetails() => _ = _owner._viewModel.OpenDetailsCommand.ExecuteAsync();
 
             public void SelectEnglish()
             {
@@ -361,13 +374,61 @@ namespace Weave.Product.Composition
                 SetLocale("ar");
             }
 
-            public void RequestDetails()
+            private void ResetCombatantRows(IReadOnlyList<CombatantOverview> combatants)
             {
-                var selectedTarget = _snapshot?.SelectedTarget;
-                if (selectedTarget.HasValue)
+                foreach (var row in _combatantRows)
                 {
-                    _owner._viewModel.RequestCombatantDetails(selectedTarget.Value);
+                    UnityEngine.Object.Destroy(row.gameObject);
                 }
+
+                _combatantRows.Clear();
+                _combatantItems.Clear();
+                foreach (var combatant in combatants)
+                {
+                    _combatantItems.Add(combatant);
+                    _combatantRows.Add(CreateCombatantRow(combatant));
+                }
+            }
+
+            private Button CreateCombatantRow(CombatantOverview combatant)
+            {
+                var row = _owner.CreateButton("Combatant", _combatants, 720f);
+                var target = combatant.CombatantId;
+                row.onClick.AddListener(() => _owner._viewModel.SelectTarget(target));
+                RenderCombatantRow(row, combatant);
+                return row;
+            }
+
+            private void RefreshCombatantRows()
+            {
+                foreach (var pair in EnumerateRows())
+                {
+                    RenderCombatantRow(pair.Row, pair.Combatant);
+                }
+            }
+
+            private IEnumerable<(Button Row, CombatantOverview Combatant)> EnumerateRows()
+            {
+                for (var index = 0; index < _combatantRows.Count; index++)
+                {
+                    yield return (_combatantRows[index], _combatantItems[index]);
+                }
+            }
+
+            private void RenderCombatantRow(Button row, CombatantOverview combatant)
+            {
+                var localized = _owner.Resolve(
+                    "reference-combat.combatant",
+                    "Combatant {combatant}: {health} health",
+                    new LocalizationArgument("combatant", combatant.CombatantId.Value),
+                    new LocalizationArgument("health", combatant.Health));
+                SetLabel(row, localized);
+                var colors = row.colors;
+                colors.normalColor = combatant.IsSelected
+                    ? Primary
+                    : combatant.IsAttacker ? new Color32(52, 68, 75, 255) : Surface;
+                row.colors = colors;
+                row.interactable = !combatant.IsAttacker;
             }
 
             private void SetLocale(string locale)

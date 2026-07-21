@@ -213,6 +213,21 @@ The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Head
 
 ## Current Delivery Evidence
 
+## Typed Binding Delivery
+
+| Capability | Disposition | Evidence |
+|---|---|---|
+| Typed bindable state | Delivered | `BindableProperty<T>` exposes read-only observation, versioning, comparer-based change suppression, reentrant notification serialization, and idempotent cleanup. |
+| Typed bindable collection | Delivered | `BindableList<T>` emits Add, Remove, Move, Replace, and Reset changes with immutable reset snapshots and collection versions. |
+| Typed command state | Delivered | `BindableCommand` exposes eligibility, execution state, cancellation, rejection while active, and stable success, cancellation, and failure results. |
+| Binding scheduling | Delivered | `ImmediateBindingScheduler` supports deterministic pure C# use; `OwnerThreadBindingScheduler` coalesces slots through the existing owner-thread dispatcher. |
+| Binding lifecycle | Delivered | `BindingScope` owns property and collection observations, replaces same-slot leases safely, and cancels pending scheduled work during disposal. |
+| Typed screen request | Delivered | Generic screen definitions and requests validate binding-context type before a Backend open operation. |
+| Reference Combat binding flow | Delivered | Combatant rows receive incremental mutations; selection updates detail availability; Details and confirmation buttons use commands; removed selections use an explicit focus fallback. |
+| Binding verification | Verified at compile time | `BindingCoreContractTests`, `UIRouterContractTests`, `Weave.Tests.EditMode.csproj`, `Weave.ReferenceCombat.csproj`, `Weave.UI.csproj`, and `Weave.Unity.Adapter.csproj` build without errors. Unity test execution remains pending local license access. |
+
+The UI boundary intentionally still excludes Addressables-backed View creation, transition driving, generalized layers, deep links, virtual lists, generalized diffing, additional Backends, and an Editor diagnostics inspector.
+
 `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 201 tests. Unity EditMode verification passes 225 tests in `Build/strike-presentation-full-editmode-results.xml`; full-project Unity PlayMode verification passes 30 tests in `Build/strike-presentation-full-playmode-results.xml`. The focused StrikeImpact PlayMode suite passes 4 tests, the Addressables player-content build succeeds, and the representative desktop landscape Golden passes in the full regression. The Golden baseline and latest actual image have the identical SHA-256 hash `6BEA6E2B65EA6A1FB4B29A7BDDDE8460A777C86E43B2445949A50AD7EA730389`.
 
 The replaceable UI Backend and Localization Adapter are exercised through real page and Modal navigation, cancellation, capability rejection, open-page text and layout replacement, scene changes, long RTL content, Gamepad and pointer input isolation, reduced motion, preference persistence, owner-thread dispatch, Backend replacement, and repeated navigation. The overview loop covers 128 visits with an 8 MiB retained-memory threshold; the Details and Modal loop covers 32 visits with a 12 MiB threshold. Both force managed collection and verify release of bindings, screen scopes, Unity objects, scenes, and the persistent Backend EventSystem. ViewModels remain pure C# and retain neither Unity objects nor mutable Domain Entities.

@@ -267,6 +267,15 @@ namespace Weave.UI
                 return Result.Failure(UIRouterErrors.ScreenNotRegistered(request.Screen));
             }
 
+            if (definition.BindingContextType != null
+                && !definition.BindingContextType.IsInstanceOfType(request.BindingContext))
+            {
+                return Result.Failure(UIRouterErrors.BindingContextTypeMismatch(
+                    request.Screen,
+                    definition.BindingContextType,
+                    request.BindingContext.GetType()));
+            }
+
             var operation = CreateOperation(cancellationToken);
             try
             {

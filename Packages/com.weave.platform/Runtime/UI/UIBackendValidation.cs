@@ -100,6 +100,15 @@ namespace Weave.UI
             reason,
             false);
 
+        public static Error BindingContextTypeMismatch(
+            UIScreenKey screen,
+            Type expected,
+            Type actual) => new Error(
+            "ui.screen.binding_context_type_mismatch",
+            ErrorCategory.Compatibility,
+            $"Screen '{screen}' requires binding context '{expected.FullName}', but received '{actual.FullName}'.",
+            false);
+
         public static Error OpenCancelled(UIScreenKey screen) => new Error(
             "ui.screen.open_cancelled",
             ErrorCategory.Unavailable,

@@ -2,6 +2,7 @@
   "name": "Weave.Unity.Adapter",
   "rootNamespace": "Weave.Unity.Adapter",
   "references": [
+    "Weave.Binding",
     "Weave.Contracts",
     "Weave.Simulation"
   ],

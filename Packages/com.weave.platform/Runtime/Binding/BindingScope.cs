@@ -87,6 +87,60 @@ namespace Weave.Binding
             return new BindingLease(this, slot, identity);
         }
 
+        public IDisposable Bind<T>(
+            BindingSlot slot,
+            IReadOnlyBindable<T> source,
+            Action<T> apply,
+            IBindingScheduler? scheduler = null,
+            bool applyCurrent = true)
+        {
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+
+            if (apply == null)
+            {
+                throw new ArgumentNullException(nameof(apply));
+            }
+
+            scheduler ??= ImmediateBindingScheduler.Instance;
+            return Register(slot, source.Observe(value =>
+                scheduler.Schedule(slot, () => apply(value), Lifetime), applyCurrent));
+        }
+
+        public IDisposable Bind<T>(
+            BindingSlot slot,
+            IReadOnlyBindableList<T> source,
+            Action<BindableListChange<T>> apply,
+            IBindingScheduler? scheduler = null,
+            bool publishCurrent = true)
+        {
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+
+            if (apply == null)
+            {
+                throw new ArgumentNullException(nameof(apply));
+            }
+
+            scheduler ??= ImmediateBindingScheduler.Instance;
+            return Register(slot, source.Observe(change =>
+                scheduler.Schedule(slot, () => apply(change), Lifetime), publishCurrent));
+        }
+
+        public IDisposable Own(BindingSlot slot, IDisposable disposable)
+        {
+            if (disposable == null)
+            {
+                throw new ArgumentNullException(nameof(disposable));
+            }
+
+            return Register(slot, disposable);
+        }
+
         public bool Unbind(BindingSlot slot)
         {
             BindingEntry? removed;
@@ -164,6 +218,32 @@ namespace Weave.Binding
             }
 
             removed?.Dispose();
+        }
+
+        private IDisposable Register(BindingSlot slot, IDisposable observation)
+        {
+            lock (_gate)
+            {
+                ThrowIfDisposed();
+            }
+
+            BindingEntry? replaced;
+            long identity;
+            lock (_gate)
+            {
+                if (_bindings == null)
+                {
+                    observation.Dispose();
+                    throw new ObjectDisposedException(nameof(BindingScope));
+                }
+
+                identity = ++_bindingIdentity;
+                _bindings.TryGetValue(slot, out replaced);
+                _bindings[slot] = new BindingEntry(identity, observation);
+            }
+
+            replaced?.Dispose();
+            return new BindingLease(this, slot, identity);
         }
 
         private void ThrowIfDisposed()

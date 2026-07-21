@@ -18,6 +18,14 @@ namespace Weave.Tests
         private static readonly UIScreenKey Details = new UIScreenKey("combat.details");
         private static readonly UIScreenKey Confirmation = new UIScreenKey("combat.strike.confirmation");
 
+        private sealed class OverviewContext
+        {
+        }
+
+        private sealed class DetailsContext
+        {
+        }
+
         [Test]
         public void MissingRequiredCapabilityRejectsBackendBeforeOpeningAnyScreen()
         {
@@ -32,6 +40,50 @@ namespace Weave.Tests
             Assert.That(created.IsSuccess, Is.False);
             Assert.That(created.Error.Code, Is.EqualTo("ui.backend.capability_missing"));
             Assert.That(backend.OpenCount, Is.Zero);
+        }
+
+        [Test]
+        public void TypedDefinitionRejectsWrongBindingContextBeforeBackendOpen()
+        {
+            var backend = new RecordingBackend();
+            var definition = new UIScreenDefinition<OverviewContext>(Overview, new[]
+            {
+                UIBackendCapabilities.DataBinding,
+                UIBackendCapabilities.TextRendering
+            });
+            var catalog = new UIScreenCatalog(new UIScreenDefinition[] { definition });
+            var created = UIRouter.Create(catalog, backend);
+
+            Assert.That(created.IsSuccess, Is.True);
+            using var router = created.Value;
+            var result = router.OpenAsync(new UIScreenRequest(Overview, new DetailsContext()))
+                .GetAwaiter().GetResult();
+
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error.Code, Is.EqualTo("ui.screen.binding_context_type_mismatch"));
+            Assert.That(backend.OpenCount, Is.Zero);
+        }
+
+        [Test]
+        public void TypedRequestCarriesItsDeclaredBindingContextToTheBackend()
+        {
+            var backend = new RecordingBackend();
+            var definition = new UIScreenDefinition<OverviewContext>(Overview, new[]
+            {
+                UIBackendCapabilities.DataBinding,
+                UIBackendCapabilities.TextRendering
+            });
+            var catalog = new UIScreenCatalog(new UIScreenDefinition[] { definition });
+            var created = UIRouter.Create(catalog, backend);
+            backend.CompleteOpen(Overview);
+
+            Assert.That(created.IsSuccess, Is.True);
+            using var router = created.Value;
+            var request = new UIScreenRequest<OverviewContext>(definition, new OverviewContext());
+            var result = router.OpenAsync(request).GetAwaiter().GetResult();
+
+            Assert.That(result.IsSuccess, Is.True);
+            Assert.That(backend.OpenCount, Is.EqualTo(1));
         }
 
         [Test]

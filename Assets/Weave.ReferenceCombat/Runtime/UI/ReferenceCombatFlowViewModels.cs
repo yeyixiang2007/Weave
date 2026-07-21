@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Threading.Tasks;
 using Weave.Binding;
 using Weave.Contracts;
 
@@ -74,6 +75,9 @@ namespace Weave.ReferenceCombat.UI
         private readonly EntityId _combatantId;
         private readonly IReferenceCombatFlowActions _flowActions;
         private readonly ObservableSnapshot<CombatantDetailsSnapshot> _snapshot;
+        private readonly BindableProperty<CombatantDetailsSnapshot> _details;
+        private readonly BindableCommand _back;
+        private readonly BindableCommand _requestStrike;
         private bool _isDisposed;
 
         public ReferenceCombatDetailsPageViewModel(
@@ -84,10 +88,31 @@ namespace Weave.ReferenceCombat.UI
             _attacker = attacker;
             _combatantId = combatantId;
             _flowActions = flowActions ?? throw new ArgumentNullException(nameof(flowActions));
-            _snapshot = new ObservableSnapshot<CombatantDetailsSnapshot>(CreateUnavailableSnapshot());
+            var initial = CreateUnavailableSnapshot();
+            _snapshot = new ObservableSnapshot<CombatantDetailsSnapshot>(initial);
+            _details = new BindableProperty<CombatantDetailsSnapshot>(initial);
+            _back = new BindableCommand(
+                _ =>
+                {
+                    RequestBack();
+                    return Task.CompletedTask;
+                });
+            _requestStrike = new BindableCommand(
+                _ =>
+                {
+                    RequestStrikeConfirmation();
+                    return Task.CompletedTask;
+                },
+                () => _details.Current.CanRequestStrike);
         }
 
         public IReadOnlyObservableSnapshot<CombatantDetailsSnapshot> Snapshot => _snapshot;
+
+        public IReadOnlyBindable<CombatantDetailsSnapshot> Details => _details;
+
+        public IBindableCommand BackCommand => _back;
+
+        public IBindableCommand RequestStrikeCommand => _requestStrike;
 
         public void Refresh(ReferenceCombatState state)
         {
@@ -99,12 +124,12 @@ namespace Weave.ReferenceCombat.UI
             ThrowIfDisposed();
             if (!state.Combatants.TryGetValue(_combatantId, out var combatant))
             {
-                _snapshot.Publish(CreateUnavailableSnapshot());
+                Publish(CreateUnavailableSnapshot());
                 return;
             }
 
             var isAttacker = _combatantId.Equals(_attacker);
-            _snapshot.Publish(new CombatantDetailsSnapshot(
+            Publish(new CombatantDetailsSnapshot(
                 _combatantId,
                 combatant.Health,
                 isAvailable: true,
@@ -138,6 +163,9 @@ namespace Weave.ReferenceCombat.UI
             }
 
             _isDisposed = true;
+            _requestStrike.Dispose();
+            _back.Dispose();
+            _details.Dispose();
             _snapshot.Dispose();
         }
 
@@ -150,6 +178,13 @@ namespace Weave.ReferenceCombat.UI
                 isAvailable: false,
                 isAttacker,
                 canRequestStrike: false);
+        }
+
+        private void Publish(CombatantDetailsSnapshot snapshot)
+        {
+            _details.TrySet(snapshot);
+            _requestStrike.RefreshCanExecute();
+            _snapshot.Publish(snapshot);
         }
 
         private void ThrowIfDisposed()
@@ -212,6 +247,9 @@ namespace Weave.ReferenceCombat.UI
         private readonly EntityId _target;
         private readonly IReferenceCombatOverviewCommands _commands;
         private readonly IReferenceCombatFlowActions _flowActions;
+        private readonly BindableProperty<bool> _isCompleteBinding;
+        private readonly BindableCommand _confirm;
+        private readonly BindableCommand _cancel;
         private bool _isComplete;
         private bool _isDisposed;
 
@@ -230,6 +268,21 @@ namespace Weave.ReferenceCombat.UI
             _target = target;
             _commands = commands ?? throw new ArgumentNullException(nameof(commands));
             _flowActions = flowActions ?? throw new ArgumentNullException(nameof(flowActions));
+            _isCompleteBinding = new BindableProperty<bool>(false);
+            _confirm = new BindableCommand(
+                _ =>
+                {
+                    Confirm();
+                    return Task.CompletedTask;
+                },
+                () => !_isComplete);
+            _cancel = new BindableCommand(
+                _ =>
+                {
+                    Cancel();
+                    return Task.CompletedTask;
+                },
+                () => !_isComplete);
         }
 
         public EntityId Attacker => _attacker;
@@ -237,6 +290,12 @@ namespace Weave.ReferenceCombat.UI
         public EntityId Target => _target;
 
         public bool IsComplete => _isComplete;
+
+        public IReadOnlyBindable<bool> Completion => _isCompleteBinding;
+
+        public IBindableCommand ConfirmCommand => _confirm;
+
+        public IBindableCommand CancelCommand => _cancel;
 
         public bool Confirm()
         {
@@ -265,12 +324,23 @@ namespace Weave.ReferenceCombat.UI
 
         public void Dispose()
         {
+            if (_isDisposed)
+            {
+                return;
+            }
+
             _isDisposed = true;
+            _cancel.Dispose();
+            _confirm.Dispose();
+            _isCompleteBinding.Dispose();
         }
 
         private void Complete(StrikeConfirmationOutcome outcome)
         {
             _isComplete = true;
+            _isCompleteBinding.TrySet(true);
+            _confirm.RefreshCanExecute();
+            _cancel.RefreshCanExecute();
             _flowActions.CompleteStrikeConfirmation(new StrikeConfirmationResult(
                 _attacker,
                 _target,

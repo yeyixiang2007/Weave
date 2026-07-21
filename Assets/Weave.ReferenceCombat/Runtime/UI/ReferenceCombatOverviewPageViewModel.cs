@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Threading.Tasks;
 using Weave.Binding;
 using Weave.Contracts;
 
@@ -52,6 +53,23 @@ namespace Weave.ReferenceCombat.UI
                 return (hash * 397) ^ IsSelected.GetHashCode();
             }
         }
+    }
+
+    public sealed class CombatantSelection : IEquatable<CombatantSelection>
+    {
+        public CombatantSelection(EntityId? target)
+        {
+            Target = target;
+        }
+
+        public EntityId? Target { get; }
+
+        public bool Equals(CombatantSelection? other) =>
+            other != null && Nullable.Equals(Target, other.Target);
+
+        public override bool Equals(object? obj) => Equals(obj as CombatantSelection);
+
+        public override int GetHashCode() => Target.GetHashCode();
     }
 
     public sealed class ReferenceCombatOverviewSnapshot : IEquatable<ReferenceCombatOverviewSnapshot>
@@ -124,6 +142,9 @@ namespace Weave.ReferenceCombat.UI
         private readonly IReferenceCombatOverviewCommands _commands;
         private readonly IReferenceCombatFlowActions? _flowActions;
         private readonly ObservableSnapshot<ReferenceCombatOverviewSnapshot> _snapshot;
+        private readonly BindableList<CombatantOverview> _combatants;
+        private readonly BindableProperty<CombatantSelection> _selectedTarget;
+        private readonly BindableCommand _openDetails;
         private ReferenceCombatOverviewSnapshot _sourceSnapshot;
         private bool _isDisposed;
 
@@ -147,9 +168,29 @@ namespace Weave.ReferenceCombat.UI
                 selectedTarget: null,
                 canRequestStrike: false);
             _snapshot = new ObservableSnapshot<ReferenceCombatOverviewSnapshot>(_sourceSnapshot);
+            _combatants = new BindableList<CombatantOverview>();
+            _selectedTarget = new BindableProperty<CombatantSelection>(new CombatantSelection(null));
+            _openDetails = new BindableCommand(
+                _ =>
+                {
+                    var selectedTarget = _selectedTarget.Current.Target;
+                    if (selectedTarget.HasValue)
+                    {
+                        RequestCombatantDetails(selectedTarget.Value);
+                    }
+
+                    return Task.CompletedTask;
+                },
+                () => _flowActions != null && _selectedTarget.Current.Target.HasValue);
         }
 
         public IReadOnlyObservableSnapshot<ReferenceCombatOverviewSnapshot> Snapshot => _snapshot;
+
+        public IReadOnlyBindableList<CombatantOverview> Combatants => _combatants;
+
+        public IReadOnlyBindable<CombatantSelection> Selection => _selectedTarget;
+
+        public IBindableCommand OpenDetailsCommand => _openDetails;
 
         public void Refresh(ReferenceCombatState state)
         {
@@ -225,6 +266,9 @@ namespace Weave.ReferenceCombat.UI
             }
 
             _isDisposed = true;
+            _openDetails.Dispose();
+            _selectedTarget.Dispose();
+            _combatants.Dispose();
             _snapshot.Dispose();
         }
 
@@ -244,6 +288,9 @@ namespace Weave.ReferenceCombat.UI
                 combatants,
                 selectedTarget,
                 selectedTarget.HasValue);
+            SynchronizeCombatants(combatants);
+            _selectedTarget.TrySet(new CombatantSelection(selectedTarget));
+            _openDetails.RefreshCanExecute();
             _snapshot.Publish(_sourceSnapshot);
         }
 
@@ -263,6 +310,66 @@ namespace Weave.ReferenceCombat.UI
             }
 
             return false;
+        }
+
+        private void SynchronizeCombatants(IReadOnlyList<CombatantOverview> desired)
+        {
+            var index = 0;
+            while (index < desired.Count)
+            {
+                var current = _combatants.Snapshot;
+                if (index >= current.Count)
+                {
+                    _combatants.Add(desired[index]);
+                }
+                else if (current[index].CombatantId.Equals(desired[index].CombatantId))
+                {
+                    if (!current[index].Equals(desired[index]))
+                    {
+                        _combatants.Replace(index, desired[index]);
+                    }
+                }
+                else
+                {
+                    var existingIndex = FindCombatantIndex(current, desired[index].CombatantId, index + 1);
+                    if (existingIndex >= 0)
+                    {
+                        _combatants.Move(existingIndex, index);
+                        if (!_combatants.Snapshot[index].Equals(desired[index]))
+                        {
+                            _combatants.Replace(index, desired[index]);
+                        }
+                    }
+                    else
+                    {
+                        _combatants.Add(desired[index]);
+                        _combatants.Move(_combatants.Snapshot.Count - 1, index);
+                    }
+                }
+
+                index++;
+            }
+
+            while (_combatants.Snapshot.Count > desired.Count)
+            {
+                _combatants.RemoveAt(_combatants.Snapshot.Count - 1);
+            }
+        }
+
+        private static int FindCombatantIndex(
+            IReadOnlyList<CombatantOverview> combatants,
+            EntityId combatantId,
+            int startIndex)
+        {
+            for (var index = startIndex; index < combatants.Count; index++)
+            {
+                if (combatants[index].CombatantId.Equals(combatantId))
+                {
+                    return index;
+                }
+            }
+
+            return -1;
         }
 
         private static bool ContainsCombatant(

@@ -92,14 +92,23 @@ namespace Weave.UI
         public bool Supports(UIBackendCapability capability) => _capabilities.Contains(capability);
     }
 
-    public sealed class UIScreenDefinition
+    public class UIScreenDefinition
     {
         private readonly HashSet<UIBackendCapability> _requiredCapabilities;
         private readonly ReadOnlyCollection<UIBackendCapability> _declaredRequirements;
 
         public UIScreenDefinition(UIScreenKey key, IEnumerable<UIBackendCapability>? requiredCapabilities = null)
+            : this(key, bindingContextType: null, requiredCapabilities)
+        {
+        }
+
+        protected UIScreenDefinition(
+            UIScreenKey key,
+            Type? bindingContextType,
+            IEnumerable<UIBackendCapability>? requiredCapabilities = null)
         {
             Key = key;
+            BindingContextType = bindingContextType;
             _requiredCapabilities = requiredCapabilities == null
                 ? new HashSet<UIBackendCapability>()
                 : new HashSet<UIBackendCapability>(requiredCapabilities);
@@ -109,10 +118,26 @@ namespace Weave.UI
 
         public UIScreenKey Key { get; }
 
+        /// <summary>
+        /// The binding-context type required by this screen, or null for a legacy untyped definition.
+        /// </summary>
+        public Type? BindingContextType { get; }
+
         public IReadOnlyCollection<UIBackendCapability> RequiredCapabilities => _declaredRequirements;
     }
 
-    public sealed class UIScreenRequest
+    public sealed class UIScreenDefinition<TBindingContext> : UIScreenDefinition
+        where TBindingContext : class
+    {
+        public UIScreenDefinition(
+            UIScreenKey key,
+            IEnumerable<UIBackendCapability>? requiredCapabilities = null)
+            : base(key, typeof(TBindingContext), requiredCapabilities)
+        {
+        }
+    }
+
+    public class UIScreenRequest
     {
         public UIScreenRequest(UIScreenKey screen, object bindingContext)
         {
@@ -123,6 +148,20 @@ namespace Weave.UI
         public UIScreenKey Screen { get; }
 
         public object BindingContext { get; }
+    }
+
+    public sealed class UIScreenRequest<TBindingContext> : UIScreenRequest
+        where TBindingContext : class
+    {
+        public UIScreenRequest(UIScreenDefinition<TBindingContext> screen, TBindingContext bindingContext)
+            : base((screen ?? throw new ArgumentNullException(nameof(screen))).Key, bindingContext)
+        {
+            Definition = screen;
+        }
+
+        public UIScreenDefinition<TBindingContext> Definition { get; }
+
+        public new TBindingContext BindingContext => (TBindingContext)base.BindingContext;
     }
 
     public interface IUIScreenLease : IDisposable

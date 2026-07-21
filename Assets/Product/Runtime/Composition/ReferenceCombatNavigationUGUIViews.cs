@@ -56,10 +56,9 @@ namespace Weave.Product.Composition
             {
                 var binding = scope.Own(new BindingScope());
                 var page = BuildPage(root, binding, viewModel);
-                binding.Bind(
-                    new BindingSlot("reference-combat.details.snapshot"),
-                    viewModel.Snapshot,
-                    page.RenderSnapshot);
+                scope.Own(viewModel.Details.Observe(page.RenderSnapshot));
+                scope.Own(viewModel.BackCommand.ObserveCanExecute(canExecute => page.SetBackInteractable(canExecute)));
+                scope.Own(viewModel.RequestStrikeCommand.ObserveCanExecute(canExecute => page.SetStrikeInteractable(canExecute)));
                 scope.Own(new CallbackSubscription(
                     subscribe: () => _localization.Changed += page.RenderLocalizedContent,
                     unsubscribe: () => _localization.Changed -= page.RenderLocalizedContent));
@@ -301,13 +300,17 @@ namespace Weave.Product.Composition
 
             public void RequestBack()
             {
-                _viewModel.RequestBack();
+                _ = _viewModel.BackCommand.ExecuteAsync();
             }
 
             public void RequestStrikeConfirmation()
             {
-                _viewModel.RequestStrikeConfirmation();
+                _ = _viewModel.RequestStrikeCommand.ExecuteAsync();
             }
+
+            public void SetBackInteractable(bool canExecute) => _back.interactable = canExecute;
+
+            public void SetStrikeInteractable(bool canExecute) => _strike.interactable = canExecute;
 
             private void ApplyDirection(LocaleTextProfile profile)
             {
@@ -424,6 +427,8 @@ namespace Weave.Product.Composition
             {
                 var binding = scope.Own(new BindingScope());
                 var modal = BuildModal(root, binding, viewModel);
+                scope.Own(viewModel.CancelCommand.ObserveCanExecute(modal.SetCancelInteractable));
+                scope.Own(viewModel.ConfirmCommand.ObserveCanExecute(modal.SetConfirmInteractable));
                 scope.Own(new CallbackSubscription(
                     subscribe: () => _localization.Changed += modal.RenderLocalizedContent,
                     unsubscribe: () => _localization.Changed -= modal.RenderLocalizedContent));
@@ -610,13 +615,17 @@ namespace Weave.Product.Composition
 
             public void Cancel()
             {
-                _viewModel.Cancel();
+                _ = _viewModel.CancelCommand.ExecuteAsync();
             }
 
             public void Confirm()
             {
-                _viewModel.Confirm();
+                _ = _viewModel.ConfirmCommand.ExecuteAsync();
             }
+
+            public void SetCancelInteractable(bool canExecute) => _cancel.interactable = canExecute;
+
+            public void SetConfirmInteractable(bool canExecute) => _confirm.interactable = canExecute;
 
             private void ApplyDirection(LocaleTextProfile profile)
             {
