@@ -5,7 +5,9 @@ using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 using Weave.Contracts;
+using Weave.Kernel;
 using Weave.Modules;
+using Weave.Unity.Adapter;
 
 namespace Weave.Unity.Bootstrap
 {
@@ -14,6 +16,8 @@ namespace Weave.Unity.Bootstrap
         [SerializeField] private RuntimeProfileAsset? runtimeProfile;
 
         public BootstrapStartupState? StartupState { get; private set; }
+
+        public BootstrapLogBuffer? BootstrapLogs { get; private set; }
 
         protected override void Awake()
         {
@@ -34,6 +38,9 @@ namespace Weave.Unity.Bootstrap
                 : 64;
             StartupState = new BootstrapStartupState(capacity);
             builder.RegisterInstance(StartupState);
+            BootstrapLogs = new BootstrapLogBuffer(capacity);
+            builder.RegisterInstance(BootstrapLogs).As<ILogSink>();
+            builder.RegisterInstance(new MainThreadDispatcher()).As<IMainThreadDispatcher>();
 
             if (runtimeProfile == null)
             {

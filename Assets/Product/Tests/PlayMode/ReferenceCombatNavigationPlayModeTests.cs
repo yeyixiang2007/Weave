@@ -523,14 +523,35 @@ namespace Weave.Product.Tests
 
         private static IEnumerator WaitForActive(string name)
         {
-            var deadline = Time.frameCount + 120;
+            var deadline = Time.realtimeSinceStartup + 10f;
             while (!FindSceneObjects(name).Any(item => item.activeInHierarchy)
-                   && Time.frameCount < deadline)
+                   && Time.realtimeSinceStartup < deadline)
             {
                 yield return null;
             }
 
-            Assert.That(FindSceneObjects(name).Any(item => item.activeInHierarchy), Is.True, name);
+            if (FindSceneObjects(name).Any(item => item.activeInHierarchy))
+            {
+                yield break;
+            }
+
+            var root = FindSingle<RootLifetimeScope>();
+            var detail = "Startup state: " + root.StartupState?.Status;
+            foreach (var diagnostic in root.StartupState?.Diagnostics ?? Array.Empty<StartupDiagnostic>())
+            {
+                detail += "\n" + diagnostic.Code + ": " + diagnostic.Message;
+            }
+
+            foreach (var entry in root.BootstrapLogs?.Snapshot() ?? Array.Empty<LogEntry>())
+            {
+                detail += "\n[" + entry.Level + "] " + entry.EventId + " " + entry.MessageTemplate;
+                foreach (var property in entry.Properties)
+                {
+                    detail += " " + property.Name + "=" + property.Value;
+                }
+            }
+
+            Assert.Fail(name + "\n" + detail);
         }
 
         private static IEnumerator WaitForAbsent(string name)

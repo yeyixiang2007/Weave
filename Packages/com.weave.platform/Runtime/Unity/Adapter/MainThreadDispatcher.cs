@@ -14,6 +14,10 @@ namespace Weave.Unity.Adapter
 
         void Post(Action callback);
 
+        void Invoke(Action callback);
+
+        T Invoke<T>(Func<T> callback);
+
         void Drain();
     }
 
@@ -22,11 +26,13 @@ namespace Weave.Unity.Adapter
         private readonly object _gate = new object();
         private readonly Queue<Action> _pending = new Queue<Action>();
         private readonly int _ownerThreadId;
+        private readonly SynchronizationContext? _ownerContext;
         private bool _isDisposed;
 
         public MainThreadDispatcher()
         {
             _ownerThreadId = Thread.CurrentThread.ManagedThreadId;
+            _ownerContext = SynchronizationContext.Current;
         }
 
         public bool HasAccess => Thread.CurrentThread.ManagedThreadId == _ownerThreadId;
@@ -35,7 +41,12 @@ namespace Weave.Unity.Adapter
         {
             if (!HasAccess)
             {
-                throw new InvalidOperationException("Unity access is restricted to the owning thread.");
+                throw new InvalidOperationException(
+                    "Unity access is restricted to the owning thread. Current="
+                    + Thread.CurrentThread.ManagedThreadId
+                    + ", owner="
+                    + _ownerThreadId
+                    + ".");
             }
         }
 
@@ -51,6 +62,62 @@ namespace Weave.Unity.Adapter
                 ThrowIfDisposed();
                 _pending.Enqueue(callback);
             }
+        }
+
+        public void Invoke(Action callback)
+        {
+            if (callback == null)
+            {
+                throw new ArgumentNullException(nameof(callback));
+            }
+
+            if (HasAccess)
+            {
+                callback();
+                return;
+            }
+
+            var context = _ownerContext;
+            if (context == null)
+            {
+                throw new InvalidOperationException("The owner thread has no synchronization context.");
+            }
+
+            Exception? failure = null;
+            using var completed = new ManualResetEventSlim();
+            context.Post(_ =>
+            {
+                try
+                {
+                    callback();
+                }
+                catch (Exception exception)
+                {
+                    failure = exception;
+                }
+                finally
+                {
+                    completed.Set();
+                }
+            }, null);
+            completed.Wait();
+            if (failure != null)
+            {
+                throw new AggregateException("Owner-thread invocation failed.", failure);
+            }
+        }
+
+        public T Invoke<T>(Func<T> callback)
+        {
+            if (callback == null)
+            {
+                throw new ArgumentNullException(nameof(callback));
+            }
+
+            T? result = default;
+            Action invoke = () => result = callback();
+            Invoke(invoke);
+            return result!;
         }
 
         public void Drain()

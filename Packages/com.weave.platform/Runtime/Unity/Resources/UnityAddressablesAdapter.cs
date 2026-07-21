@@ -48,11 +48,19 @@ namespace Weave.Unity.Resources
 
             if (cancellationToken.IsCancellationRequested)
             {
-                Addressables.Release(operation);
+                _mainThreadDispatcher.Invoke(() => Addressables.Release(operation));
                 return Result<AddressablesAssetLease>.Failure(
                     new Error("addressables.cancelled", ErrorCategory.Unavailable, "Addressables loading was cancelled.", true));
             }
 
+            Result<AddressablesAssetLease> completed = default;
+            _mainThreadDispatcher.Invoke(() => completed = CompleteOnOwnerThread(operation));
+            return completed;
+        }
+
+        private static Result<AddressablesAssetLease> CompleteOnOwnerThread(
+            AsyncOperationHandle<UnityEngine.Object> operation)
+        {
             if (operation.Status != AsyncOperationStatus.Succeeded || operation.Result == null)
             {
                 var message = operation.OperationException?.Message ?? "Addressables could not load the requested asset.";

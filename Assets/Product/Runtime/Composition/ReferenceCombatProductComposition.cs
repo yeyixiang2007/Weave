@@ -73,7 +73,6 @@ namespace Weave.Product.Composition
             var accessibility = CreateAccessibility(settings);
             builder.RegisterInstance(accessibility);
             builder.RegisterInstance(accessibility.Current);
-            builder.Register<IMainThreadDispatcher, MainThreadDispatcher>(Lifetime.Singleton);
             builder.Register<IAddressablesAdapter, UnityAddressablesAdapter>(Lifetime.Singleton);
             builder.Register<IAssetProvider>(resolver => new AddressablesAssetProvider(
                 new AddressablesAssetCatalog(new[]

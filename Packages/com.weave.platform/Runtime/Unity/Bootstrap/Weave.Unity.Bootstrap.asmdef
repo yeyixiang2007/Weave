@@ -5,6 +5,8 @@
     "VContainer",
     "VContainer.Unity",
     "Weave.Contracts",
+    "Weave.Kernel",
+    "Weave.Unity.Adapter",
     "Weave.Modules"
   ],
   "autoReferenced": true,

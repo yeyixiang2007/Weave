@@ -273,27 +273,12 @@ namespace Weave.Product.Composition
                 throw new InvalidOperationException(arenaEntry.Error.Message);
             }
 
-            var preloaded = await _assetProvider.PreloadScopeAsync(
-                new[]
-                {
-                    ReferenceCombatStrikeImpactContent.Audio,
-                    ReferenceCombatStrikeImpactContent.Vfx,
-                    ReferenceCombatViewContent.Details,
-                    ReferenceCombatViewContent.Confirmation
-                },
-                cancellationToken,
-                TimeSpan.FromSeconds(10));
-            if (!preloaded.IsSuccess)
-            {
-                throw new InvalidOperationException(preloaded.Error.Message);
-            }
+            _mainThreadDispatcher.Invoke(() => CompleteStartup(cancellationToken));
+        }
 
-            var preloadOwnership = _sceneFlow.OwnActive(ArenaRoute, preloaded.Value);
-            if (!preloadOwnership.IsSuccess)
-            {
-                throw new InvalidOperationException(preloadOwnership.Error.Message);
-            }
-
+        private void CompleteStartup(CancellationToken cancellationToken)
+        {
+            _mainThreadDispatcher.VerifyAccess();
             _inputFrameSystem = new ReferenceCombatInputFrameSystem(_application, _mainThreadDispatcher);
             _overviewCommands.Bind(_inputFrameSystem);
             var inputAdapter = CreateInputAdapter(_inputFrameSystem);
@@ -352,7 +337,6 @@ namespace Weave.Product.Composition
             _uiRouter = router.Value;
             _flow.Bind(router.Value);
             _overviewOpen = OpenOverviewAsync(cancellationToken);
-            await _overviewOpen;
         }
 
         private static UIBackendCapability[] RequiredPageCapabilities()

@@ -44,8 +44,8 @@ namespace Weave.Unity.SceneFlow
             }
 
             await AwaitCompletionAsync(operation);
-            _mainThreadDispatcher.VerifyAccess();
-            var scene = FindLoadedScene(route, knownHandles);
+            Scene scene = default;
+            _mainThreadDispatcher.Invoke(() => scene = FindLoadedScene(route, knownHandles));
             if (!scene.IsValid() || !scene.isLoaded)
             {
                 return Result<ISceneLease>.Failure(SceneFlowErrors.Failed(route, "The additive scene was not available after loading."));
@@ -112,12 +112,19 @@ namespace Weave.Unity.SceneFlow
 
             public Result Activate(SceneScope scope)
             {
-                _mainThreadDispatcher.VerifyAccess();
                 if (scope == null)
                 {
                     throw new ArgumentNullException(nameof(scope));
                 }
 
+                Result activation = Result.Success();
+                _mainThreadDispatcher.Invoke(() => activation = ActivateOnOwnerThread(scope));
+                return activation;
+            }
+
+            private Result ActivateOnOwnerThread(SceneScope scope)
+            {
+                _mainThreadDispatcher.VerifyAccess();
                 var entryPoints = new List<ISceneEntryPoint>();
                 foreach (var root in _scene.GetRootGameObjects())
                 {
@@ -143,6 +150,11 @@ namespace Weave.Unity.SceneFlow
             }
 
             public void Dispose()
+            {
+                _mainThreadDispatcher.Invoke(DisposeOnOwnerThread);
+            }
+
+            private void DisposeOnOwnerThread()
             {
                 _mainThreadDispatcher.VerifyAccess();
                 if (!_scene.IsValid())

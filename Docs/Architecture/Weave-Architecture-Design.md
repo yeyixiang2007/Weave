@@ -1059,6 +1059,8 @@ Unity Editor 为每次会话生成临时 Endpoint、SessionId 和 Token。传输
 
 删除 Asset、批量移动、修改 ProjectSettings、Build、签名和发布属于高风险能力，不进入基础 Tool 集；扩展此类 Tool 必须通过独立 ADR、显式权限、预览/确认机制和审计测试。
 
+完整的领域命令目录、公共调用协议、风险分级、变更语义和常见配方见 `Weave-Editor-Automation-Tool-Catalog.md`。
+
 ### 5.13 物理部署单元
 
 平台以 Embedded 或受版本控制的 UPM Package `com.weave.platform` 交付。以下 asmdef 构成核心物理边界；每个程序集必须拥有真实源码、明确公共契约和对应测试，禁止仅为规划能力创建空程序集：
