@@ -14,6 +14,7 @@ namespace Weave.Unity.Input
     {
         CommandSubmitted,
         ApplicationUnfocused,
+        ContextInactive,
         BindingUnavailable
     }
 
@@ -23,6 +24,7 @@ namespace Weave.Unity.Input
         private readonly IInputCommandSink _commandSink;
         private InputContextId _activeContext;
         private bool _hasFocus;
+        private bool _isContextActive = true;
 
         public InputCommandAdapter(
             InputCommandMap commandMap,
@@ -50,11 +52,21 @@ namespace Weave.Unity.Input
             _hasFocus = hasFocus;
         }
 
+        public void SetContextActive(bool isActive)
+        {
+            _isContextActive = isActive;
+        }
+
         public InputDispatchOutcome Handle(InputActionEvent inputEvent)
         {
             if (!_hasFocus)
             {
                 return InputDispatchOutcome.ApplicationUnfocused;
+            }
+
+            if (!_isContextActive)
+            {
+                return InputDispatchOutcome.ContextInactive;
             }
 
             if (!_commandMap.TryMap(_activeContext, inputEvent, out var command))

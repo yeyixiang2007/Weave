@@ -181,6 +181,41 @@ namespace Weave.Product.Tests
         }
 
         [UnityTest]
+        public IEnumerator GameplayStrikeInputIsSuppressedWhileConfirmationIsOpen()
+        {
+            yield return LoadBootstrap();
+            var application = FindSingle<RootLifetimeScope>()
+                .Container.Resolve<ReferenceCombatApplication>();
+            var target = new EntityId(20);
+            var healthBeforeConfirmation = application.Host.State.Combatants[target].Health;
+            yield return OpenDetails();
+            var details = FindSceneObject(DetailsPage);
+            FindDescendant(details, "Open Strike Confirmation").GetComponent<Button>().onClick.Invoke();
+            yield return WaitForNavigation();
+            yield return WaitForActive(ConfirmationModal);
+
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
+                InputSystem.Update();
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                InputSystem.Update();
+                yield return null;
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+            }
+
+            Assert.That(
+                application.Host.State.Combatants[target].Health,
+                Is.EqualTo(healthBeforeConfirmation));
+            Assert.That(FindSceneObjects(ConfirmationModal), Has.Length.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator GamepadCancelClosesModalBeforeReturningFromDetails()
         {
             yield return LoadBootstrap();

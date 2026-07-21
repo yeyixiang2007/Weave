@@ -107,6 +107,24 @@ namespace Weave.Tests.Unity.Input
         }
 
         [Test]
+        public void InactiveContextDiscardsActionWithoutReplayingWhenRestored()
+        {
+            var commands = new RecordingCommandSink();
+            var adapter = new InputCommandAdapter(CreateMap(Exploration, null), commands, Exploration, true);
+
+            adapter.SetContextActive(false);
+            var inactiveOutcome = adapter.Handle(PerformedConfirm(InputDeviceKind.KeyboardAndMouse));
+            adapter.SetContextActive(true);
+
+            Assert.That(inactiveOutcome, Is.EqualTo(InputDispatchOutcome.ContextInactive));
+            Assert.That(commands.Commands, Is.Empty);
+            Assert.That(
+                adapter.Handle(PerformedConfirm(InputDeviceKind.KeyboardAndMouse)),
+                Is.EqualTo(InputDispatchOutcome.CommandSubmitted));
+            Assert.That(commands.Commands, Has.Count.EqualTo(1));
+        }
+
+        [Test]
         public void ActionPhaseMustMatchBinding()
         {
             var commands = new RecordingCommandSink();

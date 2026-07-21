@@ -24,7 +24,10 @@ namespace Weave.Product.Composition
         private StrikeConfirmationViewModel? _activeConfirmation;
         private Task _pendingNavigation = Task.CompletedTask;
         private Error? _lastNavigationError;
+        private bool _isGameplayInputBlocked;
         private bool _isDisposed;
+
+        public event Action<bool>? GameplayInputBlockedChanged;
 
         public ReferenceCombatFlowCoordinator(
             ReferenceCombatApplication application,
@@ -138,6 +141,7 @@ namespace Weave.Product.Composition
         {
             var router = RequireRouter();
             var confirmation = new StrikeConfirmationViewModel(attacker, target, _commands, this);
+            SetGameplayInputBlocked(true);
             Track(OpenConfirmationAsync(router, confirmation));
         }
 
@@ -227,15 +231,27 @@ namespace Weave.Product.Composition
             UIRouter router,
             StrikeConfirmationViewModel confirmation)
         {
-            var result = await router.ShowModalAsync(
-                new UIScreenRequest(
-                    ReferenceCombatStrikeConfirmationUGUIScreenFactory.ConfirmationScreen,
-                    confirmation),
-                UIRoutePresencePolicy.Reject,
-                _lifetime.Token);
+            Result result;
+            try
+            {
+                result = await router.ShowModalAsync(
+                    new UIScreenRequest(
+                        ReferenceCombatStrikeConfirmationUGUIScreenFactory.ConfirmationScreen,
+                        confirmation),
+                    UIRoutePresencePolicy.Reject,
+                    _lifetime.Token);
+            }
+            catch
+            {
+                confirmation.Dispose();
+                SetGameplayInputBlocked(false);
+                throw;
+            }
+
             if (!result.IsSuccess)
             {
                 confirmation.Dispose();
+                SetGameplayInputBlocked(false);
                 SetNavigationResult(result);
                 return;
             }
@@ -266,8 +282,29 @@ namespace Weave.Product.Composition
                     }
                 }
             }
+            else if (result.IsSuccess)
+            {
+                SetGameplayInputBlocked(false);
+            }
 
             SetNavigationResult(result);
+        }
+
+        private void SetGameplayInputBlocked(bool isBlocked)
+        {
+            Action<bool>? changed;
+            lock (_gate)
+            {
+                if (_isGameplayInputBlocked == isBlocked)
+                {
+                    return;
+                }
+
+                _isGameplayInputBlocked = isBlocked;
+                changed = GameplayInputBlockedChanged;
+            }
+
+            changed?.Invoke(isBlocked);
         }
 
         private UIRouter RequireRouter()

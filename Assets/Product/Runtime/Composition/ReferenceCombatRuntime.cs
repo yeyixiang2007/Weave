@@ -195,6 +195,7 @@ namespace Weave.Product.Composition
         private PresentationFrameSystem<CombatEvent, CombatPresentationCue>? _presentation;
         private WeavePlayerLoop? _playerLoop;
         private ReferenceCombatInputFrameSystem? _inputFrameSystem;
+        private InputCommandAdapter? _inputCommands;
         private UIRouter? _uiRouter;
         private Task? _overviewOpen;
 
@@ -239,6 +240,8 @@ namespace Weave.Product.Composition
             _inputFrameSystem = new ReferenceCombatInputFrameSystem(_application, _mainThreadDispatcher);
             _overviewCommands.Bind(_inputFrameSystem);
             var inputAdapter = CreateInputAdapter(_inputFrameSystem);
+            _inputCommands = inputAdapter;
+            _flow.GameplayInputBlockedChanged += HandleGameplayInputBlocked;
             var committedEvents = new ReferenceCombatEventCommitSystem(_application.Host.State);
             var presenter = new CommittedEventPresenter<CombatEvent, CombatPresentationCue>(
                 new ReferenceCombatPresentationMapper(),
@@ -329,6 +332,8 @@ namespace Weave.Product.Composition
                 _overviewCommands.Unbind(_inputFrameSystem);
                 _inputFrameSystem = null;
             }
+            _flow.GameplayInputBlockedChanged -= HandleGameplayInputBlocked;
+            _inputCommands = null;
             _sceneFlow.Dispose();
             _inputSystem.Shutdown();
             if (_playerLoop != null)
@@ -360,6 +365,12 @@ namespace Weave.Product.Composition
                 null,
                 _ => _overviewCommands.CreateStrikeCommand(new EntityId(10), new EntityId(20))));
             return new InputCommandAdapter(map, inputSystem, GameplayContext, true);
+        }
+
+        private void HandleGameplayInputBlocked(bool isBlocked)
+        {
+            _mainThreadDispatcher.VerifyAccess();
+            _inputCommands?.SetContextActive(!isBlocked);
         }
 
         private async Task OpenOverviewAsync()
