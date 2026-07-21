@@ -2,7 +2,8 @@
   "name": "Weave.Unity.Accessibility",
   "rootNamespace": "Weave.Unity.Accessibility",
   "references": [
-    "Weave.Accessibility"
+    "Weave.Accessibility",
+    "Weave.Contracts"
   ],
   "autoReferenced": true,
   "overrideReferences": false,

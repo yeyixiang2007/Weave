@@ -49,7 +49,13 @@ namespace Weave.Product.Composition
         {
             builder.RegisterInstance(CreateApplication());
             builder.RegisterInstance(CreateLocalization());
-            var accessibility = CreateAccessibility();
+            var settingsStore = new PlayerPrefsSettingsStore(
+                "weave.reference-combat",
+                "settings.reference-combat");
+            var settings = new LayeredSettings(settingsStore);
+            builder.RegisterInstance(settingsStore).As<ISettingsStore>();
+            builder.RegisterInstance(settings);
+            var accessibility = CreateAccessibility(settings);
             builder.RegisterInstance(accessibility);
             builder.RegisterInstance(accessibility.Current);
             builder.Register<IMainThreadDispatcher, MainThreadDispatcher>(Lifetime.Singleton);
@@ -200,7 +206,7 @@ namespace Weave.Product.Composition
                 english);
         }
 
-        private static AccessibilityPolicyCoordinator CreateAccessibility()
+        private static AccessibilityPolicyCoordinator CreateAccessibility(LayeredSettings settings)
         {
             var defaults = new AccessibilityDefaults(
                 reduceMotion: true,
@@ -209,8 +215,10 @@ namespace Weave.Product.Composition
                 ColorVisionMode.Standard,
                 VibrationPreference.Reduced);
             var coordinator = new AccessibilityPolicyCoordinator(
-                new DurableAccessibilityPreferenceStore(
-                    new PlayerPrefsPreferenceStore("weave.reference-combat")),
+                new MigratingAccessibilityPreferenceStore(
+                    new SettingsAccessibilityPreferenceStore(settings),
+                    new DurableAccessibilityPreferenceStore(
+                        new PlayerPrefsPreferenceStore("weave.reference-combat"))),
                 new FixedAccessibilityDefaults(defaults),
                 new SynchronizationContextAccessibilityEventDispatcher(
                     SynchronizationContext.Current

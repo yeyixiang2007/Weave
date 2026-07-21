@@ -52,12 +52,12 @@ namespace Weave.Tests
         private sealed class MemorySettingsStore : ISettingsStore
         {
             private readonly Dictionary<SettingScope, SettingsSnapshot> _values = new Dictionary<SettingScope, SettingsSnapshot>();
-            public event Action<SettingScope, string>? Changed;
+            public event Action<SettingsChanged>? Changed;
             public SettingsSnapshot Read(SettingScope scope) => _values.TryGetValue(scope, out var value) ? value : new SettingsSnapshot("settings.current", new Dictionary<string, string>());
             public void Replace(SettingScope scope, SettingsSnapshot snapshot)
             {
                 _values[scope] = snapshot;
-                Changed?.Invoke(scope, string.Join(",", snapshot.Values.Keys.OrderBy(key => key, StringComparer.Ordinal)));
+                Changed?.Invoke(new SettingsChanged(scope, snapshot.Values.Keys));
             }
         }
     }

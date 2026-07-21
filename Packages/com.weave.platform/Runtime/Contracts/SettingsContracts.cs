@@ -49,7 +49,26 @@ namespace Weave.Contracts
     {
         SettingsSnapshot Read(SettingScope scope);
         void Replace(SettingScope scope, SettingsSnapshot snapshot);
-        event Action<SettingScope, string>? Changed;
+        event Action<SettingsChanged>? Changed;
+    }
+
+    public sealed class SettingsChanged
+    {
+        public SettingsChanged(SettingScope scope, IEnumerable<string> keys)
+        {
+            if (keys == null) throw new ArgumentNullException(nameof(keys));
+            var supplied = keys.ToArray();
+            if (supplied.Any(string.IsNullOrWhiteSpace))
+                throw new ArgumentException("Changed setting keys are required.", nameof(keys));
+            Scope = scope;
+            Keys = Array.AsReadOnly(supplied
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(key => key, StringComparer.Ordinal)
+                .ToArray());
+        }
+
+        public SettingScope Scope { get; }
+        public IReadOnlyList<string> Keys { get; }
     }
 
     public interface ISettingsMigration
@@ -125,10 +144,24 @@ namespace Weave.Contracts
 
         public void Commit(SettingScope scope, IReadOnlyDictionary<string, string> changes)
         {
+            Update(scope, changes, Array.Empty<string>());
+        }
+
+        public void Update(
+            SettingScope scope,
+            IReadOnlyDictionary<string, string> changes,
+            IEnumerable<string> removals)
+        {
             if (scope == SettingScope.RemoteDefault) throw new InvalidOperationException("Remote defaults are read-only.");
             if (changes == null) throw new ArgumentNullException(nameof(changes));
+            if (removals == null) throw new ArgumentNullException(nameof(removals));
             var current = _store.Read(scope);
             var values = current.Values.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+            foreach (var removal in removals)
+            {
+                if (string.IsNullOrWhiteSpace(removal)) throw new ArgumentException("Removed setting key is required.", nameof(removals));
+                values.Remove(removal);
+            }
             foreach (var change in changes)
             {
                 if (string.IsNullOrWhiteSpace(change.Key)) throw new ArgumentException("Setting key is required.", nameof(changes));

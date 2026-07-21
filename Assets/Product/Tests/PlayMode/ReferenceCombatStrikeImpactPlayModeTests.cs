@@ -24,11 +24,14 @@ namespace Weave.Product.Tests
     public sealed class ReferenceCombatStrikeImpactPlayModeTests
     {
         private const string BootstrapScene = "Assets/Product/Scenes/Bootstrap.unity";
-        private const string AccessibilityPreferenceKey = "weave.reference-combat.accessibility.user";
+        private const string LegacyAccessibilityPreferenceKey = "weave.reference-combat.accessibility.user";
+        private const string AccessibilitySettingsKey = "weave.reference-combat.settings.device";
         private AccessibilityPolicyCoordinator? _accessibilityToRestore;
         private UserAccessibilitySelection? _selectionToRestore;
-        private bool _preferenceExisted;
-        private string? _preferenceDocument;
+        private bool _legacyPreferenceExisted;
+        private string? _legacyPreferenceDocument;
+        private bool _settingsPreferenceExisted;
+        private string? _settingsPreferenceDocument;
 
         [UnityTearDown]
         public IEnumerator ReleaseRuntime()
@@ -38,19 +41,20 @@ namespace Weave.Product.Tests
                 yield return Await(
                     _accessibilityToRestore.SetUserSelectionAsync(_selectionToRestore),
                     "Accessibility selection restoration timed out.");
-                if (_preferenceExisted)
-                {
-                    PlayerPrefs.SetString(AccessibilityPreferenceKey, _preferenceDocument!);
-                }
-                else
-                {
-                    PlayerPrefs.DeleteKey(AccessibilityPreferenceKey);
-                }
+                RestoreRawPreference(
+                    LegacyAccessibilityPreferenceKey,
+                    _legacyPreferenceExisted,
+                    _legacyPreferenceDocument);
+                RestoreRawPreference(
+                    AccessibilitySettingsKey,
+                    _settingsPreferenceExisted,
+                    _settingsPreferenceDocument);
 
                 PlayerPrefs.Save();
                 _accessibilityToRestore = null;
                 _selectionToRestore = null;
-                _preferenceDocument = null;
+                _legacyPreferenceDocument = null;
+                _settingsPreferenceDocument = null;
             }
 
             foreach (var scope in FindSceneObjects<RootLifetimeScope>())
@@ -269,9 +273,13 @@ namespace Weave.Product.Tests
         {
             _accessibilityToRestore = accessibility;
             _selectionToRestore = selection;
-            _preferenceExisted = PlayerPrefs.HasKey(AccessibilityPreferenceKey);
-            _preferenceDocument = _preferenceExisted
-                ? PlayerPrefs.GetString(AccessibilityPreferenceKey)
+            _legacyPreferenceExisted = PlayerPrefs.HasKey(LegacyAccessibilityPreferenceKey);
+            _legacyPreferenceDocument = _legacyPreferenceExisted
+                ? PlayerPrefs.GetString(LegacyAccessibilityPreferenceKey)
+                : null;
+            _settingsPreferenceExisted = PlayerPrefs.HasKey(AccessibilitySettingsKey);
+            _settingsPreferenceDocument = _settingsPreferenceExisted
+                ? PlayerPrefs.GetString(AccessibilitySettingsKey)
                 : null;
         }
 
@@ -281,19 +289,32 @@ namespace Weave.Product.Tests
             yield return Await(
                 _accessibilityToRestore.SetUserSelectionAsync(_selectionToRestore),
                 "Accessibility selection restoration timed out.");
-            if (_preferenceExisted)
-            {
-                PlayerPrefs.SetString(AccessibilityPreferenceKey, _preferenceDocument!);
-            }
-            else
-            {
-                PlayerPrefs.DeleteKey(AccessibilityPreferenceKey);
-            }
+            RestoreRawPreference(
+                LegacyAccessibilityPreferenceKey,
+                _legacyPreferenceExisted,
+                _legacyPreferenceDocument);
+            RestoreRawPreference(
+                AccessibilitySettingsKey,
+                _settingsPreferenceExisted,
+                _settingsPreferenceDocument);
 
             PlayerPrefs.Save();
             _accessibilityToRestore = null;
             _selectionToRestore = null;
-            _preferenceDocument = null;
+            _legacyPreferenceDocument = null;
+            _settingsPreferenceDocument = null;
+        }
+
+        private static void RestoreRawPreference(string key, bool existed, string? document)
+        {
+            if (existed)
+            {
+                PlayerPrefs.SetString(key, document!);
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey(key);
+            }
         }
 
         private static IEnumerator PlayAndRelease(
