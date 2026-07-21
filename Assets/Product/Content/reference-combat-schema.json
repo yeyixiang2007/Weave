@@ -1,0 +1,22 @@
+{
+  "toolchainVersion": "weave-content-toolchain.current",
+  "schemas": [
+    {
+      "name": "combat",
+      "fields": [
+        { "name": "heroHealth", "wireKey": 0, "kind": "Integer", "required": true, "minimum": 1 },
+        { "name": "rivalHealth", "wireKey": 1, "kind": "Integer", "required": true, "minimum": 1 },
+        { "name": "strikeEffect", "wireKey": 2, "kind": "Reference", "required": true, "referencedSchema": "status" }
+      ]
+    },
+    {
+      "name": "status",
+      "fields": [
+        { "name": "durationTicks", "wireKey": 0, "kind": "Integer", "required": true, "minimum": 1 },
+        { "name": "maximumStacks", "wireKey": 1, "kind": "Integer", "required": true, "minimum": 1 },
+        { "name": "periodicDamage", "wireKey": 2, "kind": "Integer", "required": true, "minimum": 0 },
+        { "name": "modifiers", "wireKey": 4, "kind": "Text", "required": true }
+      ]
+    }
+  ]
+}

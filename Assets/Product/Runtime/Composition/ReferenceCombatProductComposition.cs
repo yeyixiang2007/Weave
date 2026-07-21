@@ -93,8 +93,17 @@ namespace Weave.Product.Composition
 
         private static ReferenceCombatApplication CreateApplication()
         {
+            var definitions = UnityEngine.Resources.Load<UnityEngine.TextAsset>(
+                "ReferenceCombat/reference-combat-definitions");
+            var manifest = UnityEngine.Resources.Load<UnityEngine.TextAsset>(
+                "ReferenceCombat/reference-combat-manifest");
+            if (definitions == null || manifest == null)
+            {
+                throw new InvalidOperationException("Reference combat published content is unavailable.");
+            }
+
             var ruleSet = new ReferenceCombatRuleSet(
-                ReferenceCombatEvidence.CreateContentRegistry(),
+                ReferenceCombatEvidence.LoadPublishedContent(manifest.bytes, definitions.bytes),
                 ReferenceCombatEvidence.CombatId,
                 16,
                 8);

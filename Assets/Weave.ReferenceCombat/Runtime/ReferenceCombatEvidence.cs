@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using Weave.Contracts;
 using Weave.GameData;
+using Weave.Serialization;
 
 namespace Weave.ReferenceCombat
 {
@@ -19,6 +20,7 @@ namespace Weave.ReferenceCombat
             "replay.reference-combat");
 
         public static readonly GameDataVersion GameDataVersion = new GameDataVersion("gamedata.reference-combat");
+        public static readonly GameDataSchemaVersion SchemaVersion = new GameDataSchemaVersion("combat-schema");
         public static readonly ContentId CombatId = new ContentId("combat.reference-duel");
         public static readonly ContentId EmberId = new ContentId("status.ember");
         public static readonly ulong Seed = 0xC0FFEEUL;
@@ -46,6 +48,30 @@ namespace Weave.ReferenceCombat
             return CreateContentRegistry(decoded.Value);
         }
 
+        public static ContentRegistry LoadPublishedContent(
+            ReadOnlyMemory<byte> manifestPayload,
+            ReadOnlyMemory<byte> definitionsPayload)
+        {
+            var manifest = new ContentManifestJsonCodec().Decode(manifestPayload);
+            var loaded = LoadedContent.Create(
+                manifest,
+                CreateRuntimeSchema(),
+                definitionsPayload,
+                new GameDataBinaryCodec(),
+                new CompatibilityVersion(1, 0, 0),
+                new CompatibilityVersion(1, 0, 0),
+                SchemaVersion);
+            if (!loaded.IsSuccess)
+            {
+                throw new InvalidOperationException(loaded.Error.Code + ": " + loaded.Error.Message);
+            }
+
+            return CreateContentRegistry(new DefinitionBundle(
+                loaded.Value.Registry.Version,
+                loaded.Value.Schema.Version,
+                loaded.Value.Registry.Definitions));
+        }
+
         private static DefinitionBundle CreatePublishedBundle(bool reverseInsertion = false)
         {
             var combat = new StructuredDefinition(
@@ -70,8 +96,27 @@ namespace Weave.ReferenceCombat
             var definitions = reverseInsertion
                 ? new Definition[] { combat, ember }
                 : new Definition[] { ember, combat };
-            return new DefinitionBundle(GameDataVersion, new GameDataSchemaVersion("combat-schema"), definitions);
+            return new DefinitionBundle(GameDataVersion, SchemaVersion, definitions);
         }
+
+        private static Schema CreateRuntimeSchema() => new Schema(
+            new ContentId("schemas.reference-combat"),
+            SchemaVersion,
+            SchemaCompatibilityPolicy.Exact,
+            new[]
+            {
+                new SchemaField("durationTicks", SchemaValueKind.Integer, true, minimum: 1),
+                new SchemaField("heroHealth", SchemaValueKind.Integer, true, minimum: 1),
+                new SchemaField("maximumStacks", SchemaValueKind.Integer, true, minimum: 1),
+                new SchemaField("modifiers", SchemaValueKind.Text, true),
+                new SchemaField("periodicDamage", SchemaValueKind.Integer, true, minimum: 0),
+                new SchemaField("rivalHealth", SchemaValueKind.Integer, true, minimum: 1),
+                new SchemaField(
+                    "strikeEffect",
+                    SchemaValueKind.ContentReference,
+                    true,
+                    referencedSchemaId: new ContentId("status"))
+            });
 
         // Explicit product-owned materialization from the generic published contract.
         public static ContentRegistry CreateContentRegistry(DefinitionBundle bundle)
