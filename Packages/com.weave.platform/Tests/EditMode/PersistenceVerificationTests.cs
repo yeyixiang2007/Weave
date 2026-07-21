@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using Weave.Platform.Persistence;
 
@@ -109,6 +111,84 @@ namespace Weave.Platform.Tests
             Assert.That(store.Exists("profile"), Is.False);
         }
 
+        [Test]
+        public void SaveCoordinatorRejectsInvalidDataBeforeWriting()
+        {
+            var store = new RecordingSaveStore<string>();
+            using (var coordinator = new SaveCoordinator<string>(
+                store,
+                new NonEmptySaveValidator(),
+                TimeSpan.Zero))
+            {
+                var exception = Assert.Throws<SaveValidationException>(() =>
+                    coordinator.SaveAsync("profile", string.Empty).GetAwaiter().GetResult());
+
+                Assert.That(exception!.Code, Is.EqualTo("save.profile.empty"));
+                Assert.That(store.Writes, Is.Empty);
+            }
+        }
+
+        [Test]
+        public void SaveCoordinatorValidatesLoadedDataAfterMigrationAndDecode()
+        {
+            var store = new RecordingSaveStore<string> { LoadedValue = string.Empty };
+            using (var coordinator = new SaveCoordinator<string>(
+                store,
+                new NonEmptySaveValidator(),
+                TimeSpan.Zero))
+            {
+                var exception = Assert.Throws<SaveValidationException>(() =>
+                    coordinator.LoadAsync("profile").GetAwaiter().GetResult());
+
+                Assert.That(exception!.Code, Is.EqualTo("save.profile.empty"));
+            }
+        }
+
+        [Test]
+        public void SaveCoordinatorSerializesWritesAndAppliesMinimumInterval()
+        {
+            var store = new RecordingSaveStore<string>();
+            var now = DateTimeOffset.UnixEpoch;
+            var delays = new List<TimeSpan>();
+            using (var coordinator = new SaveCoordinator<string>(
+                store,
+                new NonEmptySaveValidator(),
+                TimeSpan.FromSeconds(5),
+                () => now,
+                (duration, cancellationToken) =>
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    delays.Add(duration);
+                    now += duration;
+                    return Task.CompletedTask;
+                }))
+            {
+                coordinator.SaveAsync("profile", "before").GetAwaiter().GetResult();
+                coordinator.SaveAsync("profile", "after").GetAwaiter().GetResult();
+            }
+
+            Assert.That(store.Writes, Is.EqualTo(new[] { "before", "after" }));
+            Assert.That(delays, Is.EqualTo(new[] { TimeSpan.FromSeconds(5) }));
+        }
+
+        [Test]
+        public void SaveConflictResolverSelectsNewerDataAndEscalatesAmbiguousTies()
+        {
+            var resolver = new NewestSaveConflictResolver<string>();
+            var local = new SaveConflictCandidate<string>("local", DateTimeOffset.UnixEpoch, "local-data");
+            var remote = new SaveConflictCandidate<string>("cloud", DateTimeOffset.UnixEpoch.AddMinutes(1), "cloud-data");
+
+            var newer = resolver.Resolve(local, remote);
+            var ambiguous = resolver.Resolve(
+                local,
+                new SaveConflictCandidate<string>("cloud", local.CreatedUtc, "different-data"));
+
+            Assert.That(newer.Disposition, Is.EqualTo(SaveConflictDisposition.UseRemote));
+            Assert.That(newer.Value, Is.EqualTo("cloud-data"));
+            Assert.That(ambiguous.Disposition, Is.EqualTo(SaveConflictDisposition.RequiresUserDecision));
+            Assert.That(ambiguous.HasValue, Is.False);
+        }
+
         private LocalFileSaveStore<string> CreateStore(string schema) => new LocalFileSaveStore<string>(_directory, schema, new TextCodec(), new Sha256ContentIntegrityValidator(), new SaveMigrationRegistry());
 
         private static string ToHex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-", string.Empty).ToLowerInvariant();
@@ -152,6 +232,46 @@ namespace Weave.Platform.Tests
             public string SourceSchema => "legacy";
             public string TargetSchema => "current";
             public byte[] Migrate(ReadOnlyMemory<byte> payload) => payload.ToArray();
+        }
+
+        private sealed class NonEmptySaveValidator : ISaveValidator<string>
+        {
+            public SaveValidation Validate(string value) => string.IsNullOrWhiteSpace(value)
+                ? SaveValidation.Invalid("save.profile.empty", "A saved profile must contain data.")
+                : SaveValidation.Valid();
+        }
+
+        private sealed class RecordingSaveStore<T> : ISaveStore<T>
+        {
+            public List<T> Writes { get; } = new List<T>();
+            public T? LoadedValue { get; set; }
+
+            public Task SaveAsync(string slot, T value, CancellationToken cancellationToken = default)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Writes.Add(value);
+                LoadedValue = value;
+                return Task.CompletedTask;
+            }
+
+            public Task<T?> LoadAsync(string slot, CancellationToken cancellationToken = default)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return Task.FromResult(LoadedValue);
+            }
+
+            public Task SaveEnvelopeAsync(
+                string slot,
+                SaveEnvelope envelope,
+                CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public Task<SaveEnvelope?> LoadEnvelopeAsync(
+                string slot,
+                CancellationToken cancellationToken = default) =>
+                throw new NotSupportedException();
+
+            public bool Exists(string slot) => LoadedValue != null;
         }
     }
 }
