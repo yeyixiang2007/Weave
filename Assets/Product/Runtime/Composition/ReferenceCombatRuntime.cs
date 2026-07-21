@@ -184,6 +184,7 @@ namespace Weave.Product.Composition
         private readonly IMainThreadDispatcher _mainThreadDispatcher;
         private readonly UnityUnscaledTimeDriver _driver;
         private readonly InputSystemActionAdapter _inputSystem;
+        private readonly ReferenceCombatInputBindingService _inputBindings;
         private readonly ReferenceCombatCueSink _cueSink;
         private readonly UnityAudioBackend _audio;
         private readonly UnityVfxBackend _vfx;
@@ -210,6 +211,7 @@ namespace Weave.Product.Composition
             IMainThreadDispatcher mainThreadDispatcher,
             UnityUnscaledTimeDriver driver,
             InputSystemActionAdapter inputSystem,
+            ReferenceCombatInputBindingService inputBindings,
             ReferenceCombatCueSink cueSink,
             UnityAudioBackend audio,
             UnityVfxBackend vfx,
@@ -227,6 +229,7 @@ namespace Weave.Product.Composition
                 ?? throw new ArgumentNullException(nameof(mainThreadDispatcher));
             _driver = driver ?? throw new ArgumentNullException(nameof(driver));
             _inputSystem = inputSystem ?? throw new ArgumentNullException(nameof(inputSystem));
+            _inputBindings = inputBindings ?? throw new ArgumentNullException(nameof(inputBindings));
             _cueSink = cueSink ?? throw new ArgumentNullException(nameof(cueSink));
             _audio = audio ?? throw new ArgumentNullException(nameof(audio));
             _vfx = vfx ?? throw new ArgumentNullException(nameof(vfx));
@@ -296,8 +299,8 @@ namespace Weave.Product.Composition
                     _flow),
                 _checkpoints
             }, _mainThreadDispatcher);
-            _actionMap = new InputActionMap("gameplay");
-            _actionMap.AddAction("strike", InputActionType.Button, "<Keyboard>/space");
+            _actionMap = ReferenceCombatInputBindingService.CreateActionMap();
+            _inputBindings.Initialize(_actionMap);
             _inputSystem.Initialize(inputAdapter, _actionMap, GameplayContext);
             _driver.Bind(_playerLoop);
             _overviewViewModel.Refresh(_application.Host.State);
@@ -384,6 +387,7 @@ namespace Weave.Product.Composition
             _inputCommands = null;
             _sceneFlow.Exit();
             _inputSystem.Shutdown();
+            _inputBindings.Dispose();
             if (_playerLoop != null)
             {
                 _driver.Unbind(_playerLoop);

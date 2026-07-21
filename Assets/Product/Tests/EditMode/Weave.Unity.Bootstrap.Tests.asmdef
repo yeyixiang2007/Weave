@@ -2,6 +2,7 @@
   "name": "Weave.Unity.Bootstrap.Tests",
   "rootNamespace": "Weave.Product.Tests",
   "references": [
+    "Unity.InputSystem",
     "VContainer",
     "Weave.Accessibility",
     "Weave.Application",

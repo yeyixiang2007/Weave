@@ -69,6 +69,7 @@ namespace Weave.Product.Composition
             var settings = new LayeredSettings(settingsStore);
             builder.RegisterInstance(settingsStore).As<ISettingsStore>();
             builder.RegisterInstance(settings);
+            builder.RegisterInstance(new ReferenceCombatInputBindingService(settings));
             var accessibility = CreateAccessibility(settings);
             builder.RegisterInstance(accessibility);
             builder.RegisterInstance(accessibility.Current);

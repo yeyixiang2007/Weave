@@ -173,7 +173,7 @@ namespace Weave.Product.Composition
         {
             try
             {
-                await _coordinator.SaveAsync(Slot, save);
+                await _coordinator.SaveAsync(Slot, save).ConfigureAwait(false);
                 LastFailure = null;
             }
             catch (Exception exception)

@@ -107,6 +107,27 @@ namespace Weave.Product.Tests
                 Is.False);
         }
 
+        [Test]
+        public void RuntimeShutdownWaitsForBackgroundCheckpointWithoutMainThreadDeadlock()
+        {
+            var application = CreateApplication();
+            var checkpoints = new ReferenceCombatCheckpointSystem(
+                application,
+                new SaveCoordinator<ReferenceCombatSaveData>(
+                    new DelayedSaveStore(),
+                    new ReferenceCombatSaveValidator(),
+                    TimeSpan.Zero));
+            application.Execute(ReferenceCombatEvidence.FixedCommand());
+            checkpoints.Execute(new WeaveFrameContext(
+                WeaveFramePhase.LatePresentation,
+                TimeSpan.Zero));
+
+            var disposal = Task.Run(() => checkpoints.Dispose());
+
+            Assert.That(disposal.Wait(TimeSpan.FromSeconds(2)), Is.True);
+            Assert.That(disposal.IsFaulted, Is.False);
+        }
+
         private static ReferenceCombatApplication CreateApplication()
         {
             return ReferenceCombatApplication.Create(
@@ -151,6 +172,33 @@ namespace Weave.Product.Tests
                 CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
             public bool Exists(string slot) => LoadedValue != null;
+        }
+
+        private sealed class DelayedSaveStore : ISaveStore<ReferenceCombatSaveData>
+        {
+            public async Task SaveAsync(
+                string slot,
+                ReferenceCombatSaveData value,
+                CancellationToken cancellationToken = default)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(20), cancellationToken).ConfigureAwait(false);
+            }
+
+            public Task<ReferenceCombatSaveData?> LoadAsync(
+                string slot,
+                CancellationToken cancellationToken = default) =>
+                Task.FromResult<ReferenceCombatSaveData?>(null);
+
+            public Task SaveEnvelopeAsync(
+                string slot,
+                SaveEnvelope envelope,
+                CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+            public Task<SaveEnvelope?> LoadEnvelopeAsync(
+                string slot,
+                CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+            public bool Exists(string slot) => false;
         }
     }
 }
