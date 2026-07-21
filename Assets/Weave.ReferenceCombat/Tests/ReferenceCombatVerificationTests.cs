@@ -255,12 +255,33 @@ namespace Weave.ReferenceCombat.Tests
             var ruleSet = ReferenceCombatDomainTestKit.CreateRuleSet();
             var host = ReferenceCombatSimulationTestKit.CreateHost(ruleSet);
             host.Start();
-            Task.Run(() => ruleSet.PostRuntimeNote("content.ready")).Wait();
+            Task.Run(() => ruleSet.PostRuntimeNote("content.ready", "content.ready")).Wait();
 
             Assert.That(ruleSet.SynchronizedRuntimeNotes, Is.Empty);
             host.AdvanceFrame(TimeSpan.FromMilliseconds(100));
 
             Assert.That(ruleSet.SynchronizedRuntimeNotes, Is.EqualTo(new[] { "content.ready" }));
+        }
+
+        [Test]
+        public void BackgroundResultsMergeByDomainKeyInsteadOfArrivalOrder()
+        {
+            var ruleSet = ReferenceCombatDomainTestKit.CreateRuleSet();
+            var host = ReferenceCombatSimulationTestKit.CreateHost(ruleSet);
+            host.Start();
+
+            Task.Run(() => ruleSet.PostRuntimeNote("runtime.zeta", "zeta.ready")).Wait();
+            Task.Run(() => ruleSet.PostRuntimeNote("runtime.alpha", "alpha.ready")).Wait();
+            Task.Run(() => ruleSet.PostRuntimeNote("runtime.middle", "middle.ready")).Wait();
+
+            host.AdvanceFrame(TimeSpan.FromMilliseconds(100));
+
+            Assert.That(ruleSet.SynchronizedRuntimeNotes, Is.EqualTo(new[]
+            {
+                "alpha.ready",
+                "middle.ready",
+                "zeta.ready"
+            }));
         }
 
         [Test]

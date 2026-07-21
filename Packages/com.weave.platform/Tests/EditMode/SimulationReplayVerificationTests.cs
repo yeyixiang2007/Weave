@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Weave.Contracts;
@@ -131,13 +132,54 @@ namespace Weave.Tests
         {
             var writer = new SingleWriterGuard();
             var mailbox = new BackgroundResultMailbox<string>();
-            Task.Run(() => mailbox.Post("content.loaded")).Wait();
+            Task.Run(() => mailbox.Post("content.loaded", "content.loaded")).Wait();
 
             var results = mailbox.DrainAtSynchronizationPoint(writer);
             var crossThreadWrite = Task.Run(() => mailbox.DrainAtSynchronizationPoint(writer));
 
             Assert.That(results, Is.EqualTo(new[] { "content.loaded" }));
             Assert.That(() => crossThreadWrite.GetAwaiter().GetResult(), Throws.TypeOf<InvalidOperationException>());
+        }
+
+        [Test]
+        public void BackgroundResultsUseStableKeysAcrossThreadArrivalOrders()
+        {
+            var expected = new[] { "content.alpha", "content.middle", "content.zeta" };
+            string? expectedHash = null;
+            var arrivalOrders = new[]
+            {
+                new[] { 2, 0, 1 },
+                new[] { 1, 2, 0 },
+                new[] { 0, 1, 2 }
+            };
+
+            foreach (var arrivalOrder in arrivalOrders)
+            {
+                var writer = new SingleWriterGuard();
+                var mailbox = new BackgroundResultMailbox<string>();
+                var gates = expected.Select(_ => new ManualResetEventSlim(false)).ToArray();
+                var tasks = expected
+                    .Select((value, index) => Task.Run(() =>
+                    {
+                        gates[index].Wait();
+                        mailbox.Post(value, value);
+                    }))
+                    .ToArray();
+
+                foreach (var index in arrivalOrder)
+                {
+                    gates[index].Set();
+                    tasks[index].Wait();
+                }
+
+                var merged = mailbox.DrainAtSynchronizationPoint(writer);
+                var hash = StateHash.Compute(Encoding.UTF8.GetBytes(string.Join("\n", merged)));
+
+                Assert.That(merged, Is.EqualTo(expected));
+                if (expectedHash == null) expectedHash = hash;
+                Assert.That(hash, Is.EqualTo(expectedHash));
+                foreach (var gate in gates) gate.Dispose();
+            }
         }
 
         [Test]

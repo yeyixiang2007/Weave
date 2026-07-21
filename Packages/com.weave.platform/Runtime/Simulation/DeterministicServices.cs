@@ -143,20 +143,29 @@ namespace Weave.Simulation
     public sealed class BackgroundResultMailbox<TResult>
     {
         private readonly object _gate = new object();
-        private readonly SortedDictionary<long, TResult> _pending = new SortedDictionary<long, TResult>();
-        private long _submissionSequence;
+        private readonly SortedDictionary<string, TResult> _pending =
+            new SortedDictionary<string, TResult>(StringComparer.Ordinal);
 
-        public void Post(TResult result)
+        public void Post(string stableKey, TResult result)
         {
+            if (string.IsNullOrWhiteSpace(stableKey))
+            {
+                throw new ArgumentException("A stable background result key is required.", nameof(stableKey));
+            }
+
             if (result is null)
             {
                 throw new ArgumentNullException(nameof(result));
             }
 
-            var sequence = Interlocked.Increment(ref _submissionSequence);
             lock (_gate)
             {
-                _pending.Add(sequence, result);
+                if (_pending.ContainsKey(stableKey))
+                {
+                    throw new InvalidOperationException("Background result keys must be unique between synchronization points.");
+                }
+
+                _pending.Add(stableKey, result);
             }
         }
 

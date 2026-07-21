@@ -23,8 +23,8 @@ namespace Weave.ReferenceCombat
         private readonly int _effectRecursionBudget;
         private readonly IReadOnlyList<ICombatEventHandler> _handlers;
         private readonly HashSet<long> _deliveredEvents = new HashSet<long>();
-        private readonly object _runtimeNoteGate = new object();
-        private readonly List<string> _pendingRuntimeNotes = new List<string>();
+        private readonly SingleWriterGuard _runtimeNoteWriter = new SingleWriterGuard();
+        private readonly BackgroundResultMailbox<string> _runtimeNotes = new BackgroundResultMailbox<string>();
 
         public ReferenceCombatRuleSet(
             ContentRegistry content,
@@ -56,17 +56,14 @@ namespace Weave.ReferenceCombat
 
         public List<string> SynchronizedRuntimeNotes { get; } = new List<string>();
 
-        public void PostRuntimeNote(string note)
+        public void PostRuntimeNote(string stableKey, string note)
         {
             if (note == null)
             {
                 throw new ArgumentNullException(nameof(note));
             }
 
-            lock (_runtimeNoteGate)
-            {
-                _pendingRuntimeNotes.Add(note);
-            }
+            _runtimeNotes.Post(stableKey, note);
         }
 
         public ReferenceCombatState CreateState(SimulationSession session)
@@ -146,11 +143,8 @@ namespace Weave.ReferenceCombat
             else if (phase == TickPhase.BackgroundSynchronization)
             {
                 DeliverRuntimeHandlers(state);
-                lock (_runtimeNoteGate)
-                {
-                    SynchronizedRuntimeNotes.AddRange(_pendingRuntimeNotes);
-                    _pendingRuntimeNotes.Clear();
-                }
+                SynchronizedRuntimeNotes.AddRange(
+                    _runtimeNotes.DrainAtSynchronizationPoint(_runtimeNoteWriter));
             }
         }
 
