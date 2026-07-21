@@ -121,7 +121,6 @@ namespace Weave.Unity.UI
         private GameObject? _defaultFocus;
         private GameObject? _rememberedFocus;
         private CanvasGroup? _inputGroup;
-        private Dictionary<Selectable, bool>? _blockedSelectables;
         private Dictionary<GraphicRaycaster, bool>? _blockedRaycasters;
 
         public UGUIScreenLease(
@@ -182,16 +181,6 @@ namespace Weave.Unity.UI
             inputGroup.blocksRaycasts = !isBlocked;
             if (isBlocked)
             {
-                if (_blockedSelectables == null)
-                {
-                    _blockedSelectables = new Dictionary<Selectable, bool>();
-                    foreach (var selectable in root.GetComponentsInChildren<Selectable>(true))
-                    {
-                        _blockedSelectables.Add(selectable, selectable.interactable);
-                        selectable.interactable = false;
-                    }
-                }
-
                 if (_blockedRaycasters == null)
                 {
                     _blockedRaycasters = new Dictionary<GraphicRaycaster, bool>();
@@ -204,19 +193,6 @@ namespace Weave.Unity.UI
 
                 ClearFocusWithin(root);
                 return;
-            }
-
-            if (_blockedSelectables != null)
-            {
-                foreach (var pair in _blockedSelectables)
-                {
-                    if (pair.Key)
-                    {
-                        pair.Key.interactable = pair.Value;
-                    }
-                }
-
-                _blockedSelectables = null;
             }
 
             if (_blockedRaycasters != null)
@@ -280,7 +256,6 @@ namespace Weave.Unity.UI
             _defaultFocus = null;
             _rememberedFocus = null;
             _inputGroup = null;
-            _blockedSelectables = null;
             _blockedRaycasters = null;
         }
 

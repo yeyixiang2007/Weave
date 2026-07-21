@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
+using Weave.Contracts;
 using Weave.Kernel;
 
 namespace Weave.UI
@@ -97,18 +98,23 @@ namespace Weave.UI
         private readonly HashSet<UIBackendCapability> _requiredCapabilities;
         private readonly ReadOnlyCollection<UIBackendCapability> _declaredRequirements;
 
-        public UIScreenDefinition(UIScreenKey key, IEnumerable<UIBackendCapability>? requiredCapabilities = null)
-            : this(key, bindingContextType: null, requiredCapabilities)
+        public UIScreenDefinition(
+            UIScreenKey key,
+            IEnumerable<UIBackendCapability>? requiredCapabilities = null,
+            ContentId? contentId = null)
+            : this(key, bindingContextType: null, requiredCapabilities, contentId)
         {
         }
 
         protected UIScreenDefinition(
             UIScreenKey key,
             Type? bindingContextType,
-            IEnumerable<UIBackendCapability>? requiredCapabilities = null)
+            IEnumerable<UIBackendCapability>? requiredCapabilities = null,
+            ContentId? contentId = null)
         {
             Key = key;
             BindingContextType = bindingContextType;
+            ContentId = contentId;
             _requiredCapabilities = requiredCapabilities == null
                 ? new HashSet<UIBackendCapability>()
                 : new HashSet<UIBackendCapability>(requiredCapabilities);
@@ -123,6 +129,8 @@ namespace Weave.UI
         /// </summary>
         public Type? BindingContextType { get; }
 
+        public ContentId? ContentId { get; }
+
         public IReadOnlyCollection<UIBackendCapability> RequiredCapabilities => _declaredRequirements;
     }
 
@@ -131,8 +139,9 @@ namespace Weave.UI
     {
         public UIScreenDefinition(
             UIScreenKey key,
-            IEnumerable<UIBackendCapability>? requiredCapabilities = null)
-            : base(key, typeof(TBindingContext), requiredCapabilities)
+            IEnumerable<UIBackendCapability>? requiredCapabilities = null,
+            ContentId? contentId = null)
+            : base(key, typeof(TBindingContext), requiredCapabilities, contentId)
         {
         }
     }

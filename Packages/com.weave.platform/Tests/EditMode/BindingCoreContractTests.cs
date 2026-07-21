@@ -109,7 +109,7 @@ namespace Weave.Tests
         }
 
         [Test]
-        public async Task CommandTracksEligibilityExecutionCancellationAndFailure()
+        public void CommandTracksEligibilityExecutionCancellationAndFailure()
         {
             var allowed = false;
             var invocations = 0;
@@ -123,13 +123,13 @@ namespace Weave.Tests
             var eligibility = new List<bool>();
             using var subscription = command.ObserveCanExecute(eligibility.Add);
 
-            var rejected = await command.ExecuteAsync();
+            var rejected = command.ExecuteAsync().GetAwaiter().GetResult();
             allowed = true;
             command.RefreshCanExecute();
             var running = command.ExecuteAsync();
-            var duplicate = await command.ExecuteAsync();
+            var duplicate = command.ExecuteAsync().GetAwaiter().GetResult();
             command.Cancel();
-            var cancelled = await running;
+            var cancelled = running.GetAwaiter().GetResult();
 
             Assert.That(rejected.Status, Is.EqualTo(CommandExecutionStatus.Rejected));
             Assert.That(duplicate.Status, Is.EqualTo(CommandExecutionStatus.Rejected));
@@ -140,19 +140,19 @@ namespace Weave.Tests
             Assert.That(eligibility, Is.EqualTo(new[] { false, true, false, true }));
 
             using var failing = new BindableCommand(() => throw new InvalidOperationException("command failure"));
-            var failed = await failing.ExecuteAsync();
+            var failed = failing.ExecuteAsync().GetAwaiter().GetResult();
             Assert.That(failed.Status, Is.EqualTo(CommandExecutionStatus.Faulted));
             Assert.That(failed.Error, Is.TypeOf<InvalidOperationException>());
         }
 
         [Test]
-        public async Task CommandCannotExecuteAfterDispose()
+        public void CommandCannotExecuteAfterDispose()
         {
             var invocations = 0;
             var command = new BindableCommand(() => invocations++);
             command.Dispose();
 
-            var result = await command.ExecuteAsync();
+            var result = command.ExecuteAsync().GetAwaiter().GetResult();
 
             Assert.That(result.Status, Is.EqualTo(CommandExecutionStatus.Rejected));
             Assert.That(invocations, Is.EqualTo(0));

@@ -2,6 +2,7 @@
   "name": "Weave.UI",
   "rootNamespace": "Weave.UI",
   "references": [
+    "Weave.Contracts",
     "Weave.Kernel"
   ],
   "autoReferenced": true,

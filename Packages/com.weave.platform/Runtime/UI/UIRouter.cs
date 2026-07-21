@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Weave.Contracts;
 using Weave.Kernel;
 
 namespace Weave.UI
@@ -11,6 +12,8 @@ namespace Weave.UI
     public sealed class UIRouter : IDisposable
     {
         private readonly UIScreenCatalog _screens;
+        private readonly IUIViewFactory? _viewFactory;
+        private readonly IUITransitionDriver? _transitionDriver;
         private readonly SemaphoreSlim _navigation = new SemaphoreSlim(1, 1);
         private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
         private readonly CancellationToken _lifetimeToken;
@@ -22,10 +25,16 @@ namespace Weave.UI
         private long _navigationEpoch;
         private bool _isDisposed;
 
-        private UIRouter(UIScreenCatalog screens, IUIScreenBackend backend)
+        private UIRouter(
+            UIScreenCatalog screens,
+            IUIScreenBackend backend,
+            IUIViewFactory? viewFactory = null,
+            IUITransitionDriver? transitionDriver = null)
         {
             _screens = screens;
             _backend = backend;
+            _viewFactory = viewFactory;
+            _transitionDriver = transitionDriver;
             _lifetimeToken = _lifetime.Token;
         }
 
@@ -62,6 +71,27 @@ namespace Weave.UI
             }
         }
 
+        public UIViewDiagnostics ViewDiagnostics
+        {
+            get
+            {
+                lock (_stateGate)
+                {
+                    var views = new List<UIViewDiagnostic>();
+                    AddViewDiagnostics(_pages, views);
+                    AddViewDiagnostics(_modals, views);
+                    return new UIViewDiagnostics(
+                        views.AsReadOnly(),
+                        Array.Empty<UITransitionDiagnostic>(),
+                        views.Count,
+                        0,
+                        views.Count,
+                        0,
+                        null);
+                }
+            }
+        }
+
         public static Result<UIRouter> Create(UIScreenCatalog screens, IUIScreenBackend backend)
         {
             if (screens == null)
@@ -72,6 +102,28 @@ namespace Weave.UI
             var validation = UIBackendValidator.Validate(backend, screens);
             return validation.IsSuccess
                 ? Result<UIRouter>.Success(new UIRouter(screens, backend))
+                : Result<UIRouter>.Failure(validation.Error);
+        }
+
+        public static Result<UIRouter> Create(
+            UIScreenCatalog screens,
+            IUIScreenBackend backend,
+            IUIViewFactory viewFactory,
+            IUITransitionDriver transitionDriver)
+        {
+            if (viewFactory == null)
+            {
+                throw new ArgumentNullException(nameof(viewFactory));
+            }
+
+            if (transitionDriver == null)
+            {
+                throw new ArgumentNullException(nameof(transitionDriver));
+            }
+
+            var validation = UIBackendValidator.Validate(backend, screens);
+            return validation.IsSuccess
+                ? Result<UIRouter>.Success(new UIRouter(screens, backend, viewFactory, transitionDriver))
                 : Result<UIRouter>.Failure(validation.Error);
         }
 
@@ -233,6 +285,41 @@ namespace Weave.UI
             ReleaseEntries(pages);
         }
 
+        public async Task<Result> CloseAsync(CancellationToken cancellationToken = default)
+        {
+            CancelActiveOperation();
+            try
+            {
+                await _navigation.WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return CancellationResult(default);
+            }
+
+            try
+            {
+                List<NavigationEntry> pages;
+                List<NavigationEntry> modals;
+                lock (_stateGate)
+                {
+                    _navigationEpoch++;
+                    pages = new List<NavigationEntry>(_pages);
+                    modals = new List<NavigationEntry>(_modals);
+                    _pages.Clear();
+                    _modals.Clear();
+                }
+
+                var modalRelease = await ReleaseEntriesAsync(modals, cancellationToken);
+                var pageRelease = await ReleaseEntriesAsync(pages, cancellationToken);
+                return !modalRelease.IsSuccess ? modalRelease : pageRelease;
+            }
+            finally
+            {
+                _navigation.Release();
+            }
+        }
+
         public void Dispose()
         {
             lock (_stateGate)
@@ -322,13 +409,17 @@ namespace Weave.UI
                             ? previous ?? CurrentPageEntryUnsafe()
                             : previous;
                     RememberFocus(focusOwner);
+                    if (!replaceCurrent)
+                    {
+                        SetInputBlocked(focusOwner, true);
+                    }
                 }
 
                 foreach (var capability in definition.RequiredCapabilities)
                 {
                     if (!backend.Descriptor.Supports(capability))
                     {
-                        RestoreFocusIfOwned(focusOwner, navigationEpoch);
+                        await RestoreAfterFailedEntryAsync(focusOwner, navigationEpoch);
                         return Result.Failure(UIRouterErrors.UnsupportedCapability(
                             backend.Descriptor.Name,
                             request.Screen,
@@ -336,15 +427,15 @@ namespace Weave.UI
                     }
                 }
 
-                var opened = await OpenEntryAsync(backend, request, presentation, operation.Token);
+                var opened = await OpenEntryAsync(backend, definition, request, presentation, operation.Token);
                 if (!opened.IsSuccess)
                 {
-                    RestoreFocusIfOwned(focusOwner, navigationEpoch);
+                    await RestoreAfterFailedEntryAsync(focusOwner, navigationEpoch);
                     return Result.Failure(opened.Error);
                 }
 
                 var entry = opened.Value;
-                var entered = await EnterAsync(entry, operation.Token);
+                var entered = await EnterAsync(entry, operation.Token, UITransitionKind.Enter);
                 if (!entered.IsSuccess || operation.IsCancellationRequested)
                 {
                     await RestoreAfterFailedEntryAsync(focusOwner, navigationEpoch);
@@ -354,16 +445,7 @@ namespace Weave.UI
 
                 if (previous != null && (!replaceCurrent || presentation == UIScreenPresentation.Modal))
                 {
-                    SetInputBlocked(focusOwner, true);
-                }
-                else if (presentation == UIScreenPresentation.Modal)
-                {
-                    SetInputBlocked(focusOwner, true);
-                }
-
-                if (previous != null && (!replaceCurrent || presentation == UIScreenPresentation.Modal))
-                {
-                    var suspended = await ExitAsync(previous, operation.Token, UIScreenLifecycle.Suspended);
+                    var suspended = await ExitAsync(previous, operation.Token, UIScreenLifecycle.Suspended, UITransitionKind.Suspend);
                     if (!suspended.IsSuccess)
                     {
                         await RestoreAfterFailedEntryAsync(previous, navigationEpoch);
@@ -405,7 +487,7 @@ namespace Weave.UI
 
                 if (replaced != null)
                 {
-                    await ExitAsync(replaced, operation.Token, UIScreenLifecycle.Disposed);
+                    await ExitAsync(replaced, operation.Token, UIScreenLifecycle.Disposed, UITransitionKind.Exit);
                     DisposeEntry(replaced);
                 }
 
@@ -465,7 +547,7 @@ namespace Weave.UI
                         : presentation == UIScreenPresentation.Modal ? CurrentPageEntryUnsafe() : null;
                 }
 
-                var exited = await ExitAsync(current, operation.Token, UIScreenLifecycle.Disposed);
+                var exited = await ExitAsync(current, operation.Token, UIScreenLifecycle.Disposed, UITransitionKind.Exit);
                 if (!exited.IsSuccess)
                 {
                     return exited;
@@ -478,12 +560,12 @@ namespace Weave.UI
 
                 if (restored != null)
                 {
-                    var entered = await EnterAsync(restored, operation.Token);
+                    var entered = await EnterAsync(restored, operation.Token, UITransitionKind.Resume);
                     if (!entered.IsSuccess || operation.IsCancellationRequested)
                     {
                         if (StillOwns(current, presentation, navigationEpoch))
                         {
-                            await EnterAsync(current, CancellationToken.None);
+                            await EnterAsync(current, CancellationToken.None, UITransitionKind.Resume);
                             current.Lifecycle = UIScreenLifecycle.Active;
                         }
 
@@ -533,10 +615,16 @@ namespace Weave.UI
 
         private async Task<Result<NavigationEntry>> OpenEntryAsync(
             IUIScreenBackend backend,
+            UIScreenDefinition definition,
             UIScreenRequest request,
             UIScreenPresentation presentation,
             CancellationToken cancellationToken)
         {
+            if (_viewFactory != null && _transitionDriver != null && definition.ContentId.HasValue)
+            {
+                return await OpenViewEntryAsync(definition.ContentId.Value, request, presentation, cancellationToken);
+            }
+
             var scope = new UIScreenScope();
             Task<Result<IUIScreenLease>> openTask;
             try
@@ -597,7 +685,83 @@ namespace Weave.UI
             return Result<NavigationEntry>.Success(new NavigationEntry(scope, lease, presentation));
         }
 
-        private static async Task<Result> EnterAsync(NavigationEntry entry, CancellationToken cancellationToken)
+        private async Task<Result<NavigationEntry>> OpenViewEntryAsync(
+            ContentId contentId,
+            UIScreenRequest request,
+            UIScreenPresentation presentation,
+            CancellationToken cancellationToken)
+        {
+            var scope = new UIScreenScope();
+            Task<Result<IUIViewHandle>> createTask;
+            try
+            {
+                createTask = _viewFactory!.CreateAsync(request, contentId, scope, cancellationToken);
+                if (createTask == null)
+                {
+                    scope.Dispose();
+                    return Result<NavigationEntry>.Failure(UIRouterErrors.OpenFailed(request.Screen, "The view factory returned no operation."));
+                }
+            }
+            catch (Exception exception)
+            {
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(UIRouterErrors.OpenFailed(request.Screen, exception.Message));
+            }
+
+            var cancellationTask = Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            if (await Task.WhenAny(createTask, cancellationTask) != createTask)
+            {
+                scope.Dispose();
+                _ = ReleaseLateViewAsync(createTask);
+                return Result<NavigationEntry>.Failure(UIRouterErrors.OpenCancelled(request.Screen));
+            }
+
+            Result<IUIViewHandle> created;
+            try
+            {
+                created = await createTask;
+            }
+            catch (OperationCanceledException)
+            {
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(UIRouterErrors.OpenCancelled(request.Screen));
+            }
+            catch (Exception exception)
+            {
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(UIRouterErrors.OpenFailed(request.Screen, exception.Message));
+            }
+
+            if (!created.IsSuccess || created.Value == null || !created.Value.Screen.Equals(request.Screen))
+            {
+                created.Value?.Dispose();
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(created.IsSuccess
+                    ? UIRouterErrors.OpenFailed(request.Screen, "The view factory returned an invalid view handle.")
+                    : created.Error);
+            }
+
+            var view = created.Value;
+            try
+            {
+                scope.Own(view);
+                return Result<NavigationEntry>.Success(new NavigationEntry(
+                    scope,
+                    new UIViewNavigationLease(view, presentation, _transitionDriver!),
+                    presentation));
+            }
+            catch (Exception exception)
+            {
+                view.Dispose();
+                scope.Dispose();
+                return Result<NavigationEntry>.Failure(UIRouterErrors.OpenFailed(request.Screen, exception.Message));
+            }
+        }
+
+        private static async Task<Result> EnterAsync(
+            NavigationEntry entry,
+            CancellationToken cancellationToken,
+            UITransitionKind transitionKind = UITransitionKind.Enter)
         {
             entry.Lifecycle = UIScreenLifecycle.Entering;
             if (!(entry.Lease is IUIScreenNavigationLease navigationLease))
@@ -608,7 +772,9 @@ namespace Weave.UI
 
             try
             {
-                var result = await navigationLease.EnterAsync(cancellationToken);
+                var result = entry.Lease is UIViewNavigationLease viewLease
+                    ? await viewLease.RunAsync(transitionKind, cancellationToken)
+                    : await navigationLease.EnterAsync(cancellationToken);
                 if (result.IsSuccess)
                 {
                     entry.Lifecycle = UIScreenLifecycle.Active;
@@ -629,14 +795,17 @@ namespace Weave.UI
         private static async Task<Result> ExitAsync(
             NavigationEntry entry,
             CancellationToken cancellationToken,
-            UIScreenLifecycle completedLifecycle)
+            UIScreenLifecycle completedLifecycle,
+            UITransitionKind transitionKind = UITransitionKind.Exit)
         {
             entry.Lifecycle = UIScreenLifecycle.Exiting;
             if (entry.Lease is IUIScreenNavigationLease navigationLease)
             {
-                try
-                {
-                    var result = await navigationLease.ExitAsync(cancellationToken);
+            try
+            {
+                var result = entry.Lease is UIViewNavigationLease viewLease
+                    ? await viewLease.RunAsync(transitionKind, cancellationToken)
+                    : await navigationLease.ExitAsync(cancellationToken);
                     if (!result.IsSuccess)
                     {
                         entry.Lifecycle = UIScreenLifecycle.Active;
@@ -858,7 +1027,7 @@ namespace Weave.UI
             Result? firstFailure = null;
             for (var index = entries.Count - 1; index >= 0; index--)
             {
-                var exited = await ExitAsync(entries[index], cancellationToken, UIScreenLifecycle.Disposed);
+                var exited = await ExitAsync(entries[index], cancellationToken, UIScreenLifecycle.Disposed, UITransitionKind.Exit);
                 if (!exited.IsSuccess && firstFailure == null)
                 {
                     firstFailure = exited;
@@ -923,6 +1092,100 @@ namespace Weave.UI
             }
             catch
             {
+            }
+        }
+
+        private static async Task ReleaseLateViewAsync(Task<Result<IUIViewHandle>> createTask)
+        {
+            try
+            {
+                var result = await createTask;
+                if (result.IsSuccess)
+                {
+                    result.Value?.Dispose();
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static void AddViewDiagnostics(List<NavigationEntry> entries, List<UIViewDiagnostic> views)
+        {
+            foreach (var entry in entries)
+            {
+                if (entry.Lease is UIViewNavigationLease lease)
+                {
+                    views.Add(lease.CreateDiagnostic(entry.Lifecycle));
+                }
+            }
+        }
+
+        private sealed class UIViewNavigationLease : IUIScreenNavigationLease
+        {
+            private IUIViewHandle? _view;
+            private readonly UIScreenPresentation _presentation;
+            private readonly IUITransitionDriver _transitionDriver;
+
+            public UIViewNavigationLease(IUIViewHandle view, UIScreenPresentation presentation, IUITransitionDriver transitionDriver)
+            {
+                _view = view;
+                _presentation = presentation;
+                _transitionDriver = transitionDriver;
+            }
+
+            public UIScreenKey Screen => _view?.Screen ?? default;
+
+            public async Task<Result> EnterAsync(CancellationToken cancellationToken)
+            {
+                return await RunAsync(UITransitionKind.Enter, cancellationToken);
+            }
+
+            public async Task<Result> ExitAsync(CancellationToken cancellationToken)
+            {
+                return await RunAsync(UITransitionKind.Exit, cancellationToken);
+            }
+
+            public void SetInputBlocked(bool isBlocked) => _view?.SetInputBlocked(isBlocked);
+
+            public void RememberFocus() => _view?.RememberFocus();
+
+            public void RestoreFocus() => _view?.RestoreFocus();
+
+            public UIViewDiagnostic CreateDiagnostic(UIScreenLifecycle lifecycle) =>
+                new UIViewDiagnostic(Screen, _presentation, lifecycle, _view == null);
+
+            public void Dispose()
+            {
+                Interlocked.Exchange(ref _view, null)?.Dispose();
+            }
+
+            internal async Task<Result> RunAsync(UITransitionKind kind, CancellationToken cancellationToken)
+            {
+                var view = _view;
+                if (view == null)
+                {
+                    return Result.Failure(UIRouterErrors.OpenFailed(default, "The view has been released."));
+                }
+
+                try
+                {
+                    var result = await _transitionDriver.RunAsync(
+                        view,
+                        new UITransitionContext(view.Screen, _presentation, kind),
+                        cancellationToken);
+                    return result.IsSuccess
+                        ? Result.Success()
+                        : Result.Failure(result.Error);
+                }
+                catch (OperationCanceledException)
+                {
+                    return Result.Failure(UIRouterErrors.OpenCancelled(view.Screen));
+                }
+                catch (Exception exception)
+                {
+                    return Result.Failure(UIRouterErrors.LifecycleFailed(view.Screen, kind.ToString(), exception.Message));
+                }
             }
         }
 

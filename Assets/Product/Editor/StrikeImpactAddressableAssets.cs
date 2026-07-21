@@ -17,6 +17,9 @@ namespace Weave.Product.Editor
             const string root = "Assets/Product/Presentation";
             const string audioPath = root + "/strike-impact.wav";
             const string prefabPath = root + "/StrikeImpact.prefab";
+            const string uiRoot = "Assets/Product/UI";
+            const string detailsPath = uiRoot + "/ReferenceCombatDetails.prefab";
+            const string confirmationPath = uiRoot + "/ReferenceCombatStrikeConfirmation.prefab";
             Directory.CreateDirectory(root);
             if (!File.Exists(audioPath)) File.WriteAllBytes(audioPath, CreateImpactWave());
             AssetDatabase.ImportAsset(audioPath, ImportAssetOptions.ForceSynchronousImport);
@@ -38,9 +41,14 @@ namespace Weave.Product.Editor
                 UnityEngine.Object.DestroyImmediate(source);
             }
 
+            CreateUIViewPrefab(detailsPath, "Reference Combat Details View");
+            CreateUIViewPrefab(confirmationPath, "Reference Combat Strike Confirmation View");
+
             var settings = GetOrCreateSettings();
             SetAddress(settings, audioPath, "presentation/strike-impact/audio");
             SetAddress(settings, prefabPath, "presentation/strike-impact/vfx");
+            SetAddress(settings, detailsPath, "ui/reference-combat/details");
+            SetAddress(settings, confirmationPath, "ui/reference-combat/strike-confirmation");
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -105,6 +113,19 @@ namespace Weave.Product.Editor
             var guid = AssetDatabase.AssetPathToGUID(path);
             var entry = settings.CreateOrMoveEntry(guid, settings.DefaultGroup);
             entry.address = address;
+        }
+
+        private static void CreateUIViewPrefab(string path, string name)
+        {
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null)
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new InvalidOperationException("A prefab directory is required."));
+            var root = new GameObject(name, typeof(RectTransform), typeof(CanvasGroup));
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            UnityEngine.Object.DestroyImmediate(root);
         }
 
         private static byte[] CreateImpactWave()

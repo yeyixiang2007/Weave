@@ -27,6 +27,16 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ffaabbccddeeffaabbccddeeffaabbcc
+    m_Address: ui/reference-combat/details
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ffbbaaccddeeffaabbccddeeffaabbcc
+    m_Address: ui/reference-combat/strike-confirmation
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 9d5d94e4cc1c1754bb99538b7eaf8063, type: 2}
   m_SchemaSet:

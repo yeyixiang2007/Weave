@@ -189,6 +189,8 @@ namespace Weave.Product.Composition
         private readonly ReferenceCombatOverviewPageViewModel _overviewViewModel;
         private readonly ReferenceCombatFlowCoordinator _flow;
         private readonly IUIScreenBackend _screenBackend;
+        private readonly IUIViewFactory _viewFactory;
+        private readonly IUITransitionDriver _transitionDriver;
         private InputActionMap? _actionMap;
         private PresentationFrameSystem<CombatEvent, CombatPresentationCue>? _presentation;
         private WeavePlayerLoop? _playerLoop;
@@ -208,7 +210,9 @@ namespace Weave.Product.Composition
             ReferenceCombatOverviewCommandGateway overviewCommands,
             ReferenceCombatOverviewPageViewModel overviewViewModel,
             ReferenceCombatFlowCoordinator flow,
-            IUIScreenBackend screenBackend)
+            IUIScreenBackend screenBackend,
+            IUIViewFactory viewFactory,
+            IUITransitionDriver transitionDriver)
         {
             _application = application ?? throw new ArgumentNullException(nameof(application));
             _mainThreadDispatcher = mainThreadDispatcher
@@ -223,6 +227,8 @@ namespace Weave.Product.Composition
             _overviewViewModel = overviewViewModel ?? throw new ArgumentNullException(nameof(overviewViewModel));
             _flow = flow ?? throw new ArgumentNullException(nameof(flow));
             _screenBackend = screenBackend ?? throw new ArgumentNullException(nameof(screenBackend));
+            _viewFactory = viewFactory ?? throw new ArgumentNullException(nameof(viewFactory));
+            _transitionDriver = transitionDriver ?? throw new ArgumentNullException(nameof(transitionDriver));
         }
 
         public TickDebtObservation LastTickDebt { get; private set; }
@@ -269,12 +275,14 @@ namespace Weave.Product.Composition
                     RequiredPageCapabilities()),
                 new UIScreenDefinition(
                     ReferenceCombatDetailsUGUIScreenFactory.DetailsScreen,
-                    RequiredPageCapabilities()),
+                    RequiredPageCapabilities(),
+                    ReferenceCombatViewContent.Details),
                 new UIScreenDefinition(
                     ReferenceCombatStrikeConfirmationUGUIScreenFactory.ConfirmationScreen,
-                    RequiredPageCapabilities())
+                    RequiredPageCapabilities(),
+                    ReferenceCombatViewContent.Confirmation)
             });
-            var router = UIRouter.Create(catalog, _screenBackend);
+            var router = UIRouter.Create(catalog, _screenBackend, _viewFactory, _transitionDriver);
             if (!router.IsSuccess)
             {
                 throw new InvalidOperationException(router.Error.Message);

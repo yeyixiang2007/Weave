@@ -64,7 +64,13 @@ namespace Weave.Product.Composition
                 scope.Own(viewModel.Combatants.Observe(page.ApplyCombatantChange, publishCurrent: true));
                 scope.Own(viewModel.Selection.Observe(page.ApplySelection));
                 scope.Own(viewModel.OpenDetailsCommand.ObserveCanExecute(
-                    canExecute => page.SetOpenDetailsInteractable(canExecute)));
+                    canExecute =>
+                    {
+                        if (!viewModel.OpenDetailsCommand.IsExecuting || canExecute)
+                        {
+                            page.SetOpenDetailsInteractable(canExecute);
+                        }
+                    }));
                 scope.Own(new CallbackSubscription(
                     subscribe: () => _localization.Changed += page.RenderLocalizedContent,
                     unsubscribe: () => _localization.Changed -= page.RenderLocalizedContent));
@@ -405,6 +411,8 @@ namespace Weave.Product.Composition
                 {
                     RenderCombatantRow(pair.Row, pair.Combatant);
                 }
+
+                ApplyCombatantRowDirection();
             }
 
             private IEnumerable<(Button Row, CombatantOverview Combatant)> EnumerateRows()
@@ -451,6 +459,20 @@ namespace Weave.Product.Composition
                 _content.GetComponent<VerticalLayoutGroup>().childAlignment =
                     rtl ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
                 _english.transform.parent.GetComponent<HorizontalLayoutGroup>().reverseArrangement = rtl;
+                ApplyCombatantRowDirection();
+            }
+
+            private void ApplyCombatantRowDirection()
+            {
+                var rtl = _owner._localization.Adapter.TryGetProfile(
+                    _owner._localization.Locale,
+                    out var profile)
+                    && profile.WritingDirection == WritingDirection.RightToLeft;
+                for (var index = 0; index < _combatantRows.Count; index++)
+                {
+                    var siblingIndex = rtl ? _combatantRows.Count - index - 1 : index;
+                    _combatantRows[index].transform.SetSiblingIndex(siblingIndex);
+                }
             }
 
             private void ApplyText(TMP_Text target, LocalizedText localized)

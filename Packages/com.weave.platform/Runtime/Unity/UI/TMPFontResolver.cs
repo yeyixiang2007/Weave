@@ -71,10 +71,10 @@ namespace Weave.Unity.UI
                 return cached;
             }
 
-            var font = Resources.Load<TMP_FontAsset>(id.Value);
+            var font = UnityEngine.Resources.Load<TMP_FontAsset>(id.Value);
             if (font == null)
             {
-                var source = Resources.Load<Font>(id.Value);
+                var source = UnityEngine.Resources.Load<Font>(id.Value);
                 if (source != null)
                 {
                     font = TMP_FontAsset.CreateFontAsset(source);
@@ -94,7 +94,7 @@ namespace Weave.Unity.UI
         {
             if (_runtimeFallback == null)
             {
-                var source = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                var source = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 if (source != null)
                 {
                     _runtimeFallback = TMP_FontAsset.CreateFontAsset(source);

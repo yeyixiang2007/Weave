@@ -16,7 +16,7 @@ using Weave.Unity.UI;
 
 namespace Weave.Product.Composition
 {
-    public sealed class ReferenceCombatDetailsUGUIScreenFactory : IUGUIScreenFactory, IDisposable
+    public sealed class ReferenceCombatDetailsUGUIScreenFactory : IUGUIScreenFactory, IUGUIViewBinder, IDisposable
     {
         public static UIScreenKey DetailsScreen { get; } = new UIScreenKey("reference-combat.details");
 
@@ -43,36 +43,59 @@ namespace Weave.Product.Composition
 
         public Result<IUIScreenLease> Open(UIScreenRequest request, UIScreenScope scope)
         {
-            if (!(request.BindingContext is ReferenceCombatDetailsPageViewModel viewModel))
-            {
-                return Result<IUIScreenLease>.Failure(UIRouterErrors.OpenFailed(
-                    request.Screen,
-                    "Reference combat details requires a details view model."));
-            }
-
-            scope.Own(viewModel);
             var root = new GameObject("Reference Combat Details UGUI Page", typeof(RectTransform));
             try
             {
-                var binding = scope.Own(new BindingScope());
-                var page = BuildPage(root, binding, viewModel);
-                scope.Own(viewModel.Details.Observe(page.RenderSnapshot));
-                scope.Own(viewModel.BackCommand.ObserveCanExecute(canExecute => page.SetBackInteractable(canExecute)));
-                scope.Own(viewModel.RequestStrikeCommand.ObserveCanExecute(canExecute => page.SetStrikeInteractable(canExecute)));
-                scope.Own(new CallbackSubscription(
-                    subscribe: () => _localization.Changed += page.RenderLocalizedContent,
-                    unsubscribe: () => _localization.Changed -= page.RenderLocalizedContent));
-                page.RenderLocalizedContent();
+                var bound = Bind(request, root, scope);
+                if (!bound.IsSuccess)
+                {
+                    UnityEngine.Object.Destroy(root);
+                    return Result<IUIScreenLease>.Failure(bound.Error);
+                }
+
                 return Result<IUIScreenLease>.Success(new UGUIScreenLease(
                     request.Screen,
                     root,
-                    page.DefaultFocus));
+                    bound.Value.DefaultFocus));
             }
             catch
             {
                 UnityEngine.Object.Destroy(root);
                 throw;
             }
+        }
+
+        public Result<UGUIViewBinding> Bind(UIScreenRequest request, GameObject root, UIScreenScope scope)
+        {
+            if (!(request.BindingContext is ReferenceCombatDetailsPageViewModel viewModel))
+            {
+                return Result<UGUIViewBinding>.Failure(UIRouterErrors.OpenFailed(request.Screen, "Reference combat details requires a details view model."));
+            }
+
+            root.name = "Reference Combat Details UGUI Page";
+            scope.Own(viewModel);
+            var binding = scope.Own(new BindingScope());
+            var page = BuildPage(root, binding, viewModel);
+            scope.Own(viewModel.Details.Observe(page.RenderSnapshot));
+            scope.Own(viewModel.BackCommand.ObserveCanExecute(canExecute =>
+            {
+                if (!viewModel.BackCommand.IsExecuting || canExecute)
+                {
+                    page.SetBackInteractable(canExecute);
+                }
+            }));
+            scope.Own(viewModel.RequestStrikeCommand.ObserveCanExecute(canExecute =>
+            {
+                if (!viewModel.RequestStrikeCommand.IsExecuting || canExecute)
+                {
+                    page.SetStrikeInteractable(canExecute);
+                }
+            }));
+            scope.Own(new CallbackSubscription(
+                subscribe: () => _localization.Changed += page.RenderLocalizedContent,
+                unsubscribe: () => _localization.Changed -= page.RenderLocalizedContent));
+            page.RenderLocalizedContent();
+            return Result<UGUIViewBinding>.Success(new UGUIViewBinding(UIScreenPresentation.Page, page.DefaultFocus));
         }
 
         public void Dispose()
@@ -386,7 +409,7 @@ namespace Weave.Product.Composition
         }
     }
 
-    public sealed class ReferenceCombatStrikeConfirmationUGUIScreenFactory : IUGUIScreenFactory, IDisposable
+    public sealed class ReferenceCombatStrikeConfirmationUGUIScreenFactory : IUGUIScreenFactory, IUGUIViewBinder, IDisposable
     {
         public static UIScreenKey ConfirmationScreen { get; } =
             new UIScreenKey("reference-combat.strike-confirmation");
@@ -414,35 +437,58 @@ namespace Weave.Product.Composition
 
         public Result<IUIScreenLease> Open(UIScreenRequest request, UIScreenScope scope)
         {
-            if (!(request.BindingContext is StrikeConfirmationViewModel viewModel))
-            {
-                return Result<IUIScreenLease>.Failure(UIRouterErrors.OpenFailed(
-                    request.Screen,
-                    "Reference combat strike confirmation requires a confirmation view model."));
-            }
-
-            scope.Own(viewModel);
             var root = new GameObject("Reference Combat Strike Confirmation UGUI Modal", typeof(RectTransform));
             try
             {
-                var binding = scope.Own(new BindingScope());
-                var modal = BuildModal(root, binding, viewModel);
-                scope.Own(viewModel.CancelCommand.ObserveCanExecute(modal.SetCancelInteractable));
-                scope.Own(viewModel.ConfirmCommand.ObserveCanExecute(modal.SetConfirmInteractable));
-                scope.Own(new CallbackSubscription(
-                    subscribe: () => _localization.Changed += modal.RenderLocalizedContent,
-                    unsubscribe: () => _localization.Changed -= modal.RenderLocalizedContent));
-                modal.RenderLocalizedContent();
+                var bound = Bind(request, root, scope);
+                if (!bound.IsSuccess)
+                {
+                    UnityEngine.Object.Destroy(root);
+                    return Result<IUIScreenLease>.Failure(bound.Error);
+                }
+
                 return Result<IUIScreenLease>.Success(new UGUIScreenLease(
                     request.Screen,
                     root,
-                    modal.DefaultFocus));
+                    bound.Value.DefaultFocus));
             }
             catch
             {
                 UnityEngine.Object.Destroy(root);
                 throw;
             }
+        }
+
+        public Result<UGUIViewBinding> Bind(UIScreenRequest request, GameObject root, UIScreenScope scope)
+        {
+            if (!(request.BindingContext is StrikeConfirmationViewModel viewModel))
+            {
+                return Result<UGUIViewBinding>.Failure(UIRouterErrors.OpenFailed(request.Screen, "Reference combat confirmation requires a confirmation view model."));
+            }
+
+            root.name = "Reference Combat Strike Confirmation UGUI Modal";
+            scope.Own(viewModel);
+            var binding = scope.Own(new BindingScope());
+            var modal = BuildModal(root, binding, viewModel);
+            scope.Own(viewModel.CancelCommand.ObserveCanExecute(canExecute =>
+            {
+                if (!viewModel.CancelCommand.IsExecuting || canExecute)
+                {
+                    modal.SetCancelInteractable(canExecute);
+                }
+            }));
+            scope.Own(viewModel.ConfirmCommand.ObserveCanExecute(canExecute =>
+            {
+                if (!viewModel.ConfirmCommand.IsExecuting || canExecute)
+                {
+                    modal.SetConfirmInteractable(canExecute);
+                }
+            }));
+            scope.Own(new CallbackSubscription(
+                subscribe: () => _localization.Changed += modal.RenderLocalizedContent,
+                unsubscribe: () => _localization.Changed -= modal.RenderLocalizedContent));
+            modal.RenderLocalizedContent();
+            return Result<UGUIViewBinding>.Success(new UGUIViewBinding(UIScreenPresentation.Modal, modal.DefaultFocus));
         }
 
         public void Dispose()

@@ -6,9 +6,12 @@
     "Unity.InputSystem.UI",
     "Unity.TextMeshPro",
     "UnityEngine.UI",
+    "Weave.Contracts",
     "Weave.Kernel",
     "Weave.Localization",
+    "Weave.Resources",
     "Weave.UI"
+    ,"Weave.Unity.Adapter"
   ],
   "autoReferenced": true,
   "overrideReferences": false,

@@ -44,7 +44,9 @@ namespace Weave.Product.Composition
                 new AddressablesAssetCatalog(new[]
                 {
                     new AddressablesAssetBinding(ReferenceCombatStrikeImpactContent.Audio, "presentation/strike-impact/audio"),
-                    new AddressablesAssetBinding(ReferenceCombatStrikeImpactContent.Vfx, "presentation/strike-impact/vfx")
+                    new AddressablesAssetBinding(ReferenceCombatStrikeImpactContent.Vfx, "presentation/strike-impact/vfx"),
+                    new AddressablesAssetBinding(ReferenceCombatViewContent.Details, "ui/reference-combat/details"),
+                    new AddressablesAssetBinding(ReferenceCombatViewContent.Confirmation, "ui/reference-combat/strike-confirmation")
                 }),
                 resolver.Resolve<IAddressablesAdapter>()), Lifetime.Singleton);
             builder.Register<ISceneLoadBackend, UnityAdditiveSceneBackend>(Lifetime.Singleton);
@@ -56,10 +58,18 @@ namespace Weave.Product.Composition
                     resolver.Resolve<ReferenceCombatOverviewCommandGateway>(),
                     resolver.Resolve<ReferenceCombatFlowCoordinator>()),
                 Lifetime.Singleton);
-            builder.Register<IUGUIScreenFactory, ReferenceCombatDetailsUGUIScreenFactory>(Lifetime.Singleton);
-            builder.Register<IUGUIScreenFactory, ReferenceCombatStrikeConfirmationUGUIScreenFactory>(Lifetime.Singleton);
+            builder.Register<ReferenceCombatDetailsUGUIScreenFactory>(Lifetime.Singleton)
+                .As<IUGUIScreenFactory, IUGUIViewBinder>();
+            builder.Register<ReferenceCombatStrikeConfirmationUGUIScreenFactory>(Lifetime.Singleton)
+                .As<IUGUIScreenFactory, IUGUIViewBinder>();
             builder.Register<IUGUIScreenFactory, ReferenceCombatOverviewUGUIScreenFactory>(Lifetime.Singleton);
             builder.Register<IUIScreenBackend, UGUIScreenBackend>(Lifetime.Singleton);
+            builder.Register<IUIViewFactory>(resolver => new AddressablesUGUIViewFactory(
+                resolver.Resolve<IAssetProvider>(),
+                resolver.Resolve<IMainThreadDispatcher>(),
+                resolver.Resolve<System.Collections.Generic.IEnumerable<IUGUIViewBinder>>()), Lifetime.Singleton);
+            builder.Register<IUITransitionDriver>(resolver => new CanvasGroupTransitionDriver(
+                () => resolver.Resolve<AccessibilityPolicy>().ReduceMotion), Lifetime.Singleton);
             builder.Register<SceneFlowCoordinator>(Lifetime.Singleton);
             builder.RegisterComponentInHierarchy<UnityUnscaledTimeDriver>();
             builder.RegisterComponentInHierarchy<InputSystemActionAdapter>();
