@@ -226,6 +226,40 @@ namespace Weave.Simulation
             return states;
         }
 
+        public DeterministicRandomStreamsCheckpoint CaptureCheckpoint()
+        {
+            var entries = new List<DeterministicRandomStreamCheckpointEntry>(_streams.Count);
+            foreach (var pair in _streams)
+            {
+                entries.Add(new DeterministicRandomStreamCheckpointEntry(
+                    pair.Key.Name,
+                    pair.Key.Seed,
+                    pair.Value.CaptureState()));
+            }
+
+            entries.Sort((left, right) =>
+            {
+                var nameComparison = string.CompareOrdinal(left.StreamName.Value, right.StreamName.Value);
+                return nameComparison != 0 ? nameComparison : left.RequestedSeed.CompareTo(right.RequestedSeed);
+            });
+            return new DeterministicRandomStreamsCheckpoint(entries);
+        }
+
+        public void RestoreCheckpoint(DeterministicRandomStreamsCheckpoint checkpoint)
+        {
+            if (checkpoint == null) throw new ArgumentNullException(nameof(checkpoint));
+            _streams.Clear();
+            foreach (var entry in checkpoint.Entries)
+            {
+                var key = new StreamKey(entry.StreamName, entry.RequestedSeed);
+                if (_streams.ContainsKey(key))
+                    throw new ArgumentException("Random stream checkpoint contains a duplicate stream.", nameof(checkpoint));
+                var stream = new DeterministicRandomSource(entry.State.StreamName, entry.State.Seed);
+                stream.RestoreState(entry.State);
+                _streams.Add(key, stream);
+            }
+        }
+
         private static ulong DeriveSeed(RandomStreamName name, ulong seed)
         {
             var hash = 14695981039346656037UL ^ seed;
@@ -262,6 +296,36 @@ namespace Weave.Simulation
                 }
             }
         }
+    }
+
+    public sealed class DeterministicRandomStreamsCheckpoint
+    {
+        internal DeterministicRandomStreamsCheckpoint(
+            IReadOnlyList<DeterministicRandomStreamCheckpointEntry> entries)
+        {
+            Entries = entries ?? throw new ArgumentNullException(nameof(entries));
+        }
+
+        internal IReadOnlyList<DeterministicRandomStreamCheckpointEntry> Entries { get; }
+    }
+
+    internal sealed class DeterministicRandomStreamCheckpointEntry
+    {
+        public DeterministicRandomStreamCheckpointEntry(
+            RandomStreamName streamName,
+            ulong requestedSeed,
+            RandomStreamState state)
+        {
+            StreamName = streamName;
+            RequestedSeed = requestedSeed;
+            State = state;
+        }
+
+        public RandomStreamName StreamName { get; }
+
+        public ulong RequestedSeed { get; }
+
+        public RandomStreamState State { get; }
     }
 
     internal sealed class DeterministicRandomSource : IRandomSource

@@ -168,6 +168,33 @@ namespace Weave.Tests
                 Throws.TypeOf<InvalidOperationException>());
         }
 
+        [Test]
+        public void CheckpointTransactionRestoresParticipantsAfterFailureAndException()
+        {
+            var participant = new MutableTransactionParticipant();
+            var transaction = new CheckpointTransactionBoundary(new[] { participant });
+            var rejection = new Error(
+                "transaction.fixture.rejected",
+                ErrorCategory.Conflict,
+                "The transaction fixture was rejected.",
+                false);
+
+            var failed = transaction.Execute(() =>
+            {
+                participant.Value = 7;
+                return Result.Failure(rejection);
+            });
+
+            Assert.That(failed.Error, Is.EqualTo(rejection));
+            Assert.That(participant.Value, Is.Zero);
+            Assert.That(() => transaction.Execute(() =>
+            {
+                participant.Value = 9;
+                throw new InvalidOperationException("Injected transaction exception.");
+            }), Throws.TypeOf<InvalidOperationException>());
+            Assert.That(participant.Value, Is.Zero);
+        }
+
         private static BattleCommand CreateCommand(string idempotencyKey)
         {
             return new BattleCommand(new CommandMetadata(
@@ -244,6 +271,28 @@ namespace Weave.Tests
             {
                 Commands.Add(command);
                 return _result;
+            }
+        }
+
+        private sealed class MutableTransactionParticipant : ITransactionParticipant
+        {
+            public int Value { get; set; }
+
+            public ITransactionCheckpoint CaptureCheckpoint() => new MutableCheckpoint(Value);
+
+            public void RestoreCheckpoint(ITransactionCheckpoint checkpoint)
+            {
+                Value = ((MutableCheckpoint)checkpoint).Value;
+            }
+
+            private sealed class MutableCheckpoint : ITransactionCheckpoint
+            {
+                public MutableCheckpoint(int value)
+                {
+                    Value = value;
+                }
+
+                public int Value { get; }
             }
         }
 

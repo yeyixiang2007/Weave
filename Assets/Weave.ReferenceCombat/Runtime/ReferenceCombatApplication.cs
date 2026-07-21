@@ -35,7 +35,8 @@ namespace Weave.ReferenceCombat
         public static ReferenceCombatApplication Create(
             ReferenceCombatRuleSet ruleSet,
             SimulationSession session,
-            int frameBudget = 32)
+            int frameBudget = 32,
+            IReplayCoordinator? replayCoordinator = null)
         {
             var host = new SimulationHost<ReferenceCombatState, ReferenceCombatCommand>(ruleSet, session, frameBudget);
             host.Start();
@@ -44,12 +45,49 @@ namespace Weave.ReferenceCombat
             dispatcher.Register(new StatusApplicationHandler(host));
             var replayRegistry = Headless.ReferenceCombatHeadlessRunner.CreateReplayRegistry();
             var sink = new ReferenceCombatReplaySink(host, replayRegistry);
+            var receipts = new InMemoryCommandReceiptStore();
             var coordinator = new SessionCoordinator(
                 dispatcher,
-                new DirectTransactionBoundary(),
-                new ReplayCoordinator(sink),
-                new InMemoryCommandReceiptStore());
+                new CheckpointTransactionBoundary(new ITransactionParticipant[]
+                {
+                    new ReferenceCombatSimulationTransactionParticipant(host),
+                    sink,
+                    receipts
+                }),
+                replayCoordinator ?? new ReplayCoordinator(sink),
+                receipts);
             return new ReferenceCombatApplication(host, coordinator, sink);
+        }
+
+        private sealed class ReferenceCombatSimulationTransactionParticipant : ITransactionParticipant
+        {
+            private readonly SimulationHost<ReferenceCombatState, ReferenceCombatCommand> _host;
+
+            public ReferenceCombatSimulationTransactionParticipant(
+                SimulationHost<ReferenceCombatState, ReferenceCombatCommand> host)
+            {
+                _host = host ?? throw new ArgumentNullException(nameof(host));
+            }
+
+            public ITransactionCheckpoint CaptureCheckpoint() =>
+                new SimulationCheckpoint(_host.CaptureTransactionCheckpoint());
+
+            public void RestoreCheckpoint(ITransactionCheckpoint checkpoint)
+            {
+                if (!(checkpoint is SimulationCheckpoint simulationCheckpoint))
+                    throw new ArgumentException("Reference combat simulation checkpoint type is invalid.", nameof(checkpoint));
+                _host.RestoreTransactionCheckpoint(simulationCheckpoint.Checkpoint);
+            }
+
+            private sealed class SimulationCheckpoint : ITransactionCheckpoint
+            {
+                public SimulationCheckpoint(SimulationTransactionCheckpoint<ReferenceCombatState> checkpoint)
+                {
+                    Checkpoint = checkpoint;
+                }
+
+                public SimulationTransactionCheckpoint<ReferenceCombatState> Checkpoint { get; }
+            }
         }
 
         private sealed class StrikeApplicationHandler : ICommandHandler<StrikeCommand>
@@ -85,7 +123,7 @@ namespace Weave.ReferenceCombat
         }
     }
 
-    public sealed class ReferenceCombatReplaySink : IReplayCommandSink
+    public sealed class ReferenceCombatReplaySink : IReplayCommandSink, ITransactionParticipant
     {
         private readonly SimulationHost<ReferenceCombatState, ReferenceCombatCommand> _host;
         private readonly ReplayCommandRegistry _registry;
@@ -106,6 +144,32 @@ namespace Weave.ReferenceCombat
             cancellationToken.ThrowIfCancellationRequested();
             _commands.Add(_registry.Encode(_host.Tick.Value, command));
             return Result.Success();
+        }
+
+        public ITransactionCheckpoint CaptureCheckpoint() => new ReplayCheckpoint(_commands.Count);
+
+        public void RestoreCheckpoint(ITransactionCheckpoint checkpoint)
+        {
+            if (!(checkpoint is ReplayCheckpoint replayCheckpoint))
+                throw new ArgumentException("Reference combat replay checkpoint type is invalid.", nameof(checkpoint));
+            if (replayCheckpoint.CommandCount < 0 || replayCheckpoint.CommandCount > _commands.Count)
+                throw new InvalidOperationException("Reference combat replay checkpoint is outside the current stream.");
+            if (_commands.Count > replayCheckpoint.CommandCount)
+            {
+                _commands.RemoveRange(
+                    replayCheckpoint.CommandCount,
+                    _commands.Count - replayCheckpoint.CommandCount);
+            }
+        }
+
+        private sealed class ReplayCheckpoint : ITransactionCheckpoint
+        {
+            public ReplayCheckpoint(int commandCount)
+            {
+                CommandCount = commandCount;
+            }
+
+            public int CommandCount { get; }
         }
     }
 }

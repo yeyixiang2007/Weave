@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Weave.Contracts;
+using Weave.Kernel;
 using Weave.Replay;
 using Weave.Simulation;
 
@@ -137,6 +138,24 @@ namespace Weave.Tests
 
             Assert.That(results, Is.EqualTo(new[] { "content.loaded" }));
             Assert.That(() => crossThreadWrite.GetAwaiter().GetResult(), Throws.TypeOf<InvalidOperationException>());
+        }
+
+        [Test]
+        public void RandomStreamCheckpointRestoresStateAndRemovesLateStreams()
+        {
+            var streams = new DeterministicRandomStreams();
+            var primaryName = new RandomStreamName("simulation.primary");
+            var primary = streams.GetStream(primaryName, 42);
+            primary.NextUInt32();
+            var checkpoint = streams.CaptureCheckpoint();
+            var expected = primary.NextUInt32();
+            streams.GetStream(new RandomStreamName("simulation.late"), 99).NextUInt32();
+
+            streams.RestoreCheckpoint(checkpoint);
+            var restored = streams.GetStream(primaryName, 42).NextUInt32();
+
+            Assert.That(restored, Is.EqualTo(expected));
+            Assert.That(streams.CaptureStates().Count, Is.EqualTo(1));
         }
 
         [Test]

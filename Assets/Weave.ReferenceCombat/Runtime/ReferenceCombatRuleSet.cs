@@ -11,7 +11,9 @@ using Weave.Simulation;
 
 namespace Weave.ReferenceCombat
 {
-    public sealed class ReferenceCombatRuleSet : ISimulationRuleSet<ReferenceCombatState, ReferenceCombatCommand>
+    public sealed class ReferenceCombatRuleSet :
+        ISimulationRuleSet<ReferenceCombatState, ReferenceCombatCommand>,
+        ITransactionalSimulationRuleSet<ReferenceCombatState>
     {
         private static readonly EntityId Hero = new EntityId(10);
         private static readonly EntityId Rival = new EntityId(20);
@@ -191,6 +193,9 @@ namespace Weave.ReferenceCombat
         }
 
         public ReferenceCombatState CopyStateForSnapshot(ReferenceCombatState state) => state.Copy();
+
+        public void RestoreState(ReferenceCombatState target, ReferenceCombatState checkpoint) =>
+            target.ReplaceWith(checkpoint);
 
         private bool TryApplyEffectTree(
             ReferenceCombatState draft,

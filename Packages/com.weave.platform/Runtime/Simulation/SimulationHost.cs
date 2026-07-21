@@ -24,6 +24,40 @@ namespace Weave.Simulation
         TState CopyStateForSnapshot(TState state);
     }
 
+    public interface ITransactionalSimulationRuleSet<TState>
+    {
+        void RestoreState(TState target, TState checkpoint);
+    }
+
+    public sealed class SimulationTransactionCheckpoint<TState>
+    {
+        internal SimulationTransactionCheckpoint(
+            TState state,
+            IEnumerable<Guid> commandIds,
+            IEnumerable<string> idempotencyKeys,
+            SimulationTick tick,
+            TickPhase phase,
+            long accumulatedTimeTicks,
+            DeterministicRandomStreamsCheckpoint randomStreams)
+        {
+            State = state;
+            CommandIds = new List<Guid>(commandIds).AsReadOnly();
+            IdempotencyKeys = new List<string>(idempotencyKeys).AsReadOnly();
+            Tick = tick;
+            Phase = phase;
+            AccumulatedTimeTicks = accumulatedTimeTicks;
+            RandomStreams = randomStreams;
+        }
+
+        internal TState State { get; }
+        internal IReadOnlyList<Guid> CommandIds { get; }
+        internal IReadOnlyList<string> IdempotencyKeys { get; }
+        internal SimulationTick Tick { get; }
+        internal TickPhase Phase { get; }
+        internal long AccumulatedTimeTicks { get; }
+        internal DeterministicRandomStreamsCheckpoint RandomStreams { get; }
+    }
+
     public sealed class SimulationContext
     {
         internal SimulationContext(SimulationSession session, DeterministicRandomStreams randomStreams)
@@ -187,6 +221,40 @@ namespace Weave.Simulation
                 capturedAt,
                 ComputeStateHash(),
                 _ruleSet.CopyStateForSnapshot(State)));
+        }
+
+        public SimulationTransactionCheckpoint<TState> CaptureTransactionCheckpoint()
+        {
+            _writer.VerifyWriter();
+            RequireRunning();
+            if (!(_ruleSet is ITransactionalSimulationRuleSet<TState>))
+                throw new InvalidOperationException("The simulation rule set does not support transaction restoration.");
+            return new SimulationTransactionCheckpoint<TState>(
+                _ruleSet.CopyStateForSnapshot(State),
+                _commandIds,
+                _idempotencyKeys,
+                Context.Tick,
+                Context.Phase,
+                _accumulatedTimeTicks,
+                Context.RandomStreams.CaptureCheckpoint());
+        }
+
+        public void RestoreTransactionCheckpoint(SimulationTransactionCheckpoint<TState> checkpoint)
+        {
+            _writer.VerifyWriter();
+            RequireRunning();
+            if (checkpoint == null) throw new ArgumentNullException(nameof(checkpoint));
+            if (!(_ruleSet is ITransactionalSimulationRuleSet<TState> transactional))
+                throw new InvalidOperationException("The simulation rule set does not support transaction restoration.");
+            transactional.RestoreState(State, checkpoint.State);
+            _commandIds.Clear();
+            foreach (var commandId in checkpoint.CommandIds) _commandIds.Add(commandId);
+            _idempotencyKeys.Clear();
+            foreach (var idempotencyKey in checkpoint.IdempotencyKeys) _idempotencyKeys.Add(idempotencyKey);
+            Context.Tick = checkpoint.Tick;
+            Context.Phase = checkpoint.Phase;
+            _accumulatedTimeTicks = checkpoint.AccumulatedTimeTicks;
+            Context.RandomStreams.RestoreCheckpoint(checkpoint.RandomStreams);
         }
 
         private void RequireRunning()

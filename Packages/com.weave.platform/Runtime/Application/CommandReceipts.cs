@@ -32,7 +32,7 @@ namespace Weave.Application
         Result Save(CommandMetadata metadata, CommandExecutionReceipt receipt);
     }
 
-    public sealed class InMemoryCommandReceiptStore : ICommandReceiptStore
+    public sealed class InMemoryCommandReceiptStore : ICommandReceiptStore, ITransactionParticipant
     {
         private static readonly Error IdentityConflict = new Error(
             "application.command.identity_conflict",
@@ -82,6 +82,21 @@ namespace Weave.Application
             return Result.Success();
         }
 
+        public ITransactionCheckpoint CaptureCheckpoint() => new ReceiptCheckpoint(
+            new Dictionary<CommandId, Entry>(_byCommand),
+            new Dictionary<string, Entry>(_byIdempotencyKey, StringComparer.Ordinal));
+
+        public void RestoreCheckpoint(ITransactionCheckpoint checkpoint)
+        {
+            if (!(checkpoint is ReceiptCheckpoint receiptCheckpoint))
+                throw new ArgumentException("Command receipt checkpoint type is invalid.", nameof(checkpoint));
+            _byCommand.Clear();
+            foreach (var pair in receiptCheckpoint.ByCommand) _byCommand.Add(pair.Key, pair.Value);
+            _byIdempotencyKey.Clear();
+            foreach (var pair in receiptCheckpoint.ByIdempotencyKey)
+                _byIdempotencyKey.Add(pair.Key, pair.Value);
+        }
+
         private static string CreateIdentityKey(CommandMetadata metadata)
         {
             return metadata.Source + "\n" + metadata.IdempotencyKey;
@@ -105,6 +120,20 @@ namespace Weave.Application
                     && string.Equals(Metadata.Source, metadata.Source, StringComparison.Ordinal)
                     && string.Equals(Metadata.IdempotencyKey, metadata.IdempotencyKey, StringComparison.Ordinal);
             }
+        }
+
+        private sealed class ReceiptCheckpoint : ITransactionCheckpoint
+        {
+            public ReceiptCheckpoint(
+                IReadOnlyDictionary<CommandId, Entry> byCommand,
+                IReadOnlyDictionary<string, Entry> byIdempotencyKey)
+            {
+                ByCommand = byCommand;
+                ByIdempotencyKey = byIdempotencyKey;
+            }
+
+            public IReadOnlyDictionary<CommandId, Entry> ByCommand { get; }
+            public IReadOnlyDictionary<string, Entry> ByIdempotencyKey { get; }
         }
     }
 }

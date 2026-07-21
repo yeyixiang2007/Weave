@@ -11,6 +11,7 @@ using NUnit.Framework;
 using Weave.Application;
 using Weave.Contracts;
 using Weave.GameData;
+using Weave.Kernel;
 using Weave.ReferenceCombat.ExtensionProof;
 using Weave.ReferenceCombat.Headless;
 using Weave.ReferenceCombat.TestKit;
@@ -146,6 +147,41 @@ namespace Weave.ReferenceCombat.Tests
             Assert.That(host.ComputeStateHash(), Is.EqualTo(acceptedHash));
             Assert.That(host.State.Events.Count, Is.EqualTo(2));
             Assert.That(application.ReplaySink.Commands.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ReplayFailureRollsBackAuthoritativeStateAndAllowsRetry()
+        {
+            var replayError = new Error(
+                "replay.fixture.unavailable",
+                ErrorCategory.Unavailable,
+                "The replay fixture is unavailable.",
+                true);
+            var application = ReferenceCombatApplication.Create(
+                ReferenceCombatDomainTestKit.CreateRuleSet(),
+                new SimulationSession(
+                    ReferenceCombatEvidence.Version,
+                    ReferenceCombatEvidence.Seed,
+                    TimeSpan.FromMilliseconds(100)),
+                replayCoordinator: new RejectingReplayCoordinator(replayError));
+            var originalHash = application.Host.ComputeStateHash();
+            var originalEvents = application.Host.State.Events.Count;
+            var command = ReferenceCombatEvidence.FixedCommand();
+
+            var rejected = application.Execute(command);
+            var retried = application.Execute(command);
+            var committedHash = application.Host.ComputeStateHash();
+            var duplicate = application.Execute(command);
+
+            Assert.That(rejected.IsSuccess, Is.False);
+            Assert.That(rejected.Error, Is.EqualTo(replayError));
+            Assert.That(retried.IsSuccess, Is.True);
+            Assert.That(committedHash, Is.Not.EqualTo(originalHash));
+            Assert.That(application.Host.State.Events.Count, Is.GreaterThan(originalEvents));
+            Assert.That(duplicate.IsSuccess, Is.True);
+            Assert.That(duplicate.Value.WasDuplicate, Is.True);
+            Assert.That(application.Host.ComputeStateHash(), Is.EqualTo(committedHash));
+            Assert.That(application.ReplaySink.Commands, Is.Empty);
         }
 
         [Test]
@@ -396,6 +432,25 @@ namespace Weave.ReferenceCombat.Tests
             {
                 Attempts++;
                 throw new InvalidOperationException("presentation unavailable");
+            }
+        }
+
+        private sealed class RejectingReplayCoordinator : IReplayCoordinator
+        {
+            private readonly Error _error;
+            private bool _rejectNext = true;
+
+            public RejectingReplayCoordinator(Error error)
+            {
+                _error = error;
+            }
+
+            public Result Record(ICommand command, System.Threading.CancellationToken cancellationToken = default)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!_rejectNext) return Result.Success();
+                _rejectNext = false;
+                return Result.Failure(_error);
             }
         }
 
