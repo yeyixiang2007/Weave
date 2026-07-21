@@ -16,6 +16,7 @@
     "Weave.Kernel",
     "Weave.Localization",
     "Weave.Modules",
+    "Weave.Persistence",
     "Weave.Presentation",
     "Weave.ReferenceCombat",
     "Weave.Replay",

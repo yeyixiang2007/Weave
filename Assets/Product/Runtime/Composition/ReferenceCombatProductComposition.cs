@@ -8,6 +8,7 @@ using Weave.Accessibility;
 using Weave.Contracts;
 using Weave.Localization;
 using Weave.Modules;
+using Weave.Platform.Persistence;
 using Weave.Presentation;
 using Weave.ReferenceCombat;
 using Weave.ReferenceCombat.UI;
@@ -47,7 +48,20 @@ namespace Weave.Product.Composition
 
         public override void Register(IContainerBuilder builder, RuntimeProfileAsset runtimeProfile)
         {
-            builder.RegisterInstance(CreateApplication());
+            var application = CreateApplication();
+            builder.RegisterInstance(application);
+            var saveStore = new LocalFileSaveStore<ReferenceCombatSaveData>(
+                System.IO.Path.Combine(UnityEngine.Application.persistentDataPath, "Weave", "ReferenceCombat"),
+                "reference-combat.session",
+                new ReferenceCombatSaveCodec(),
+                new Sha256ContentIntegrityValidator(),
+                new SaveMigrationRegistry());
+            builder.RegisterInstance(new ReferenceCombatCheckpointSystem(
+                application,
+                new SaveCoordinator<ReferenceCombatSaveData>(
+                    saveStore,
+                    new ReferenceCombatSaveValidator(),
+                    TimeSpan.FromMilliseconds(250))));
             builder.RegisterInstance(CreateLocalization());
             var settingsStore = new PlayerPrefsSettingsStore(
                 "weave.reference-combat",

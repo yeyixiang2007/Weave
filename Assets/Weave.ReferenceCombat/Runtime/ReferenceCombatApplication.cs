@@ -32,6 +32,52 @@ namespace Weave.ReferenceCombat
         public Result<CommandExecutionReceipt> Execute<TCommand>(TCommand command)
             where TCommand : ReferenceCombatCommand => _session.Execute(command);
 
+        public ReferenceCombatSaveData CaptureSaveData()
+        {
+            var combatants = new List<SavedCombatant>();
+            foreach (var pair in Host.State.Combatants)
+            {
+                combatants.Add(new SavedCombatant(pair.Key, pair.Value.Health));
+            }
+
+            var effects = new List<SavedStatusEffect>();
+            foreach (var effect in Host.State.Effects)
+            {
+                effects.Add(new SavedStatusEffect(
+                    effect.DefinitionId,
+                    effect.Source,
+                    effect.Target,
+                    effect.Stacks,
+                    effect.RemainingTicks));
+            }
+
+            return new ReferenceCombatSaveData(Host.State.NextEventSequence, combatants, effects);
+        }
+
+        public void RestoreSaveData(ReferenceCombatSaveData save)
+        {
+            if (save == null) throw new ArgumentNullException(nameof(save));
+            if (!save.TryValidate(out var code, out var message))
+                throw new InvalidOperationException(code + ": " + message);
+            var restored = new ReferenceCombatState { NextEventSequence = save.NextEventSequence };
+            foreach (var combatant in save.Combatants)
+            {
+                restored.AddCombatant(combatant.Id, combatant.Health);
+            }
+
+            foreach (var effect in save.Effects)
+            {
+                restored.AddEffect(new ActiveStatusEffect(
+                    effect.DefinitionId,
+                    effect.Source,
+                    effect.Target,
+                    effect.Stacks,
+                    effect.RemainingTicks));
+            }
+
+            Host.State.ReplaceWith(restored);
+        }
+
         public static ReferenceCombatApplication Create(
             ReferenceCombatRuleSet ruleSet,
             SimulationSession session,

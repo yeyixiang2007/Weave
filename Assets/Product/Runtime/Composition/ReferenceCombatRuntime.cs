@@ -180,6 +180,7 @@ namespace Weave.Product.Composition
         private static readonly TimeSpan ArenaLoadTimeout = TimeSpan.FromSeconds(10);
 
         private readonly ReferenceCombatApplication _application;
+        private readonly ReferenceCombatCheckpointSystem _checkpoints;
         private readonly IMainThreadDispatcher _mainThreadDispatcher;
         private readonly UnityUnscaledTimeDriver _driver;
         private readonly InputSystemActionAdapter _inputSystem;
@@ -205,6 +206,7 @@ namespace Weave.Product.Composition
 
         public ReferenceCombatRuntimeCoordinator(
             ReferenceCombatApplication application,
+            ReferenceCombatCheckpointSystem checkpoints,
             IMainThreadDispatcher mainThreadDispatcher,
             UnityUnscaledTimeDriver driver,
             InputSystemActionAdapter inputSystem,
@@ -220,6 +222,7 @@ namespace Weave.Product.Composition
             IUITransitionDriver transitionDriver)
         {
             _application = application ?? throw new ArgumentNullException(nameof(application));
+            _checkpoints = checkpoints ?? throw new ArgumentNullException(nameof(checkpoints));
             _mainThreadDispatcher = mainThreadDispatcher
                 ?? throw new ArgumentNullException(nameof(mainThreadDispatcher));
             _driver = driver ?? throw new ArgumentNullException(nameof(driver));
@@ -252,6 +255,7 @@ namespace Weave.Product.Composition
             _mainThreadDispatcher.VerifyAccess();
             cancellationToken.ThrowIfCancellationRequested();
             _isStarted = true;
+            await _checkpoints.RestoreAsync(cancellationToken);
             var arenaEntry = await _sceneFlow.EnterAsync(
                 ArenaRoute,
                 ArenaLoadTimeout,
@@ -289,7 +293,8 @@ namespace Weave.Product.Composition
                 new ReferenceCombatOverviewRefreshSystem(
                     _application.Host.State,
                     _overviewViewModel,
-                    _flow)
+                    _flow),
+                _checkpoints
             }, _mainThreadDispatcher);
             _actionMap = new InputActionMap("gameplay");
             _actionMap.AddAction("strike", InputActionType.Button, "<Keyboard>/space");
@@ -385,6 +390,7 @@ namespace Weave.Product.Composition
             }
 
             _presentation?.Dispose();
+            _checkpoints.Dispose();
             _cueSink.Dispose();
             _audio.Dispose();
             _vfx.Dispose();

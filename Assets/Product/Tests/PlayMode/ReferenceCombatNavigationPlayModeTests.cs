@@ -397,6 +397,7 @@ namespace Weave.Product.Tests
 
         private static IEnumerator LoadBootstrap()
         {
+            ReferenceCombatPlayModeSaveIsolation.Clear();
             var loading = SceneManager.LoadSceneAsync(BootstrapScene, LoadSceneMode.Single);
             Assert.That(loading, Is.Not.Null);
             yield return loading;

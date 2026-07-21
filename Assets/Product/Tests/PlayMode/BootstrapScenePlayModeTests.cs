@@ -22,6 +22,7 @@ namespace Weave.Product.Tests
         [UnityTest]
         public IEnumerator BootstrapSceneStartsValidatedRuntime()
         {
+            ReferenceCombatPlayModeSaveIsolation.Clear();
             var loading = SceneManager.LoadSceneAsync("Assets/Product/Scenes/Bootstrap.unity", LoadSceneMode.Single);
             Assert.That(loading, Is.Not.Null);
             yield return loading;

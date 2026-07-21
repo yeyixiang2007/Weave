@@ -9,6 +9,7 @@
     "Weave.GameData",
     "Weave.Kernel",
     "Weave.Modules",
+    "Weave.Persistence",
     "Weave.Presentation",
     "Weave.ReferenceCombat",
     "Weave.Replay",
