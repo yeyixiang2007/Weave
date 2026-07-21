@@ -8,6 +8,7 @@
     "Weave.GameData",
     "Weave.Serialization",
     "Weave.Kernel",
+    "Weave.Modules",
     "Weave.Presentation",
     "Weave.Replay",
     "Weave.Simulation"

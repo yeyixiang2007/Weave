@@ -6,9 +6,12 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using VContainer;
 using Weave.Product.Composition;
+using Weave.ReferenceCombat;
 using Weave.Unity.Adapter;
 using Weave.Unity.Bootstrap;
+using Weave.Modules;
 using Weave.Unity.Input;
 
 namespace Weave.Product.Tests
@@ -30,6 +33,10 @@ namespace Weave.Product.Tests
             Assert.That(FindSingle<InputSystemActionAdapter>(), Is.Not.Null);
             Assert.That(FindSingle<ReferenceCombatCueView>(), Is.Not.Null);
             Assert.That(FindSingle<BootstrapStatusView>(), Is.Not.Null);
+            Assert.That(scope.Container.Resolve<ModuleHost>().IsRunning, Is.True);
+            var profile = scope.Container.Resolve<ModuleProfile>();
+            Assert.That(profile.Modules.Count, Is.EqualTo(1));
+            Assert.That(profile.Modules[0].ImplementationType, Is.EqualTo(typeof(ReferenceCombatRuntimeModule)));
 
             Object.Destroy(scope.gameObject);
             yield return null;

@@ -1,7 +1,9 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -9,6 +11,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using VContainer;
 using Weave.Product.Composition;
+using Weave.ReferenceCombat;
 using Weave.Contracts;
 using Weave.Modules;
 using Weave.Unity.Adapter;
@@ -100,6 +103,56 @@ namespace Weave.Product.Tests
                 Assert.That(
                     startupState.Diagnostics.Select(diagnostic => diagnostic.Code),
                     Does.Contain("module.invalid_implementation"));
+            }
+            finally
+            {
+                coordinator.Dispose();
+                UnityEngine.Object.DestroyImmediate(profile);
+            }
+        }
+
+        [Test]
+        public void ProductRuntimeFailureStopsStartedRuntimesAndModuleHost()
+        {
+            var profile = ScriptableObject.CreateInstance<RuntimeProfileAsset>();
+            var moduleProfile = new ModuleProfile("reference-combat-runtime", new[]
+            {
+                new ModuleManifest(
+                    "reference-combat.runtime",
+                    new SemanticVersion(1, 0, 0),
+                    typeof(ReferenceCombatRuntimeModule),
+                    AuthorityModel.Local,
+                    DeterminismLevel.Deterministic)
+            });
+            var host = new ModuleHost();
+            var startupState = new BootstrapStartupState(8);
+            var journal = new List<string>();
+            var coordinator = new BootstrapCoordinator(
+                host,
+                moduleProfile,
+                profile,
+                startupState,
+                new IBootstrapRuntime[]
+                {
+                    new RecordingBootstrapRuntime("rules", journal, false),
+                    new RecordingBootstrapRuntime("presentation", journal, true)
+                });
+            try
+            {
+                coordinator.StartRuntimeAsync().AsTask().GetAwaiter().GetResult();
+
+                Assert.That(startupState.Status, Is.EqualTo(BootstrapStartupStatus.Rejected));
+                Assert.That(
+                    startupState.Diagnostics.Select(diagnostic => diagnostic.Code),
+                    Does.Contain("bootstrap.runtime.start_failed"));
+                Assert.That(host.IsRunning, Is.False);
+                Assert.That(journal, Is.EqualTo(new[]
+                {
+                    "Start:rules",
+                    "Start:presentation",
+                    "Stop:presentation",
+                    "Stop:rules"
+                }));
             }
             finally
             {
@@ -259,6 +312,37 @@ namespace Weave.Product.Tests
             public override void Register(IContainerBuilder builder, RuntimeProfileAsset runtimeProfile)
             {
                 throw new InvalidOperationException("Content registry is unavailable.");
+            }
+        }
+
+        private sealed class RecordingBootstrapRuntime : IBootstrapRuntime
+        {
+            private readonly string _name;
+            private readonly IList<string> _journal;
+            private readonly bool _throwOnStart;
+
+            public RecordingBootstrapRuntime(string name, IList<string> journal, bool throwOnStart)
+            {
+                _name = name;
+                _journal = journal;
+                _throwOnStart = throwOnStart;
+            }
+
+            public ValueTask StartRuntimeAsync(System.Threading.CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                _journal.Add("Start:" + _name);
+                if (_throwOnStart)
+                {
+                    throw new InvalidOperationException("Injected product runtime failure.");
+                }
+
+                return default;
+            }
+
+            public void StopRuntime()
+            {
+                _journal.Add("Stop:" + _name);
             }
         }
     }

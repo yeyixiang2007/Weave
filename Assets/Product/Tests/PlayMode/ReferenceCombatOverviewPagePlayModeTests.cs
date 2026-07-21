@@ -351,12 +351,22 @@ namespace Weave.Product.Tests
             Assert.That(loading, Is.Not.Null);
             yield return loading;
             var deadline = Time.frameCount + 120;
-            while (FindSceneObjects(PageName).Length == 0 && Time.frameCount < deadline)
+            while (Time.frameCount < deadline)
             {
+                var scopes = FindSceneObjects<RootLifetimeScope>();
+                if (scopes.Length == 1
+                    && scopes[0].StartupState?.Status == BootstrapStartupStatus.Running
+                    && FindSceneObjects(PageName).Any(page => page.activeInHierarchy))
+                {
+                    break;
+                }
+
                 yield return null;
             }
 
-            Assert.That(FindSceneObjects(PageName), Has.Length.EqualTo(1));
+            Assert.That(FindSingle<RootLifetimeScope>().StartupState!.Status,
+                Is.EqualTo(BootstrapStartupStatus.Running));
+            Assert.That(FindSceneObjects(PageName).Count(page => page.activeInHierarchy), Is.EqualTo(1));
         }
 
         private static IEnumerator Await(System.Threading.Tasks.Task task)

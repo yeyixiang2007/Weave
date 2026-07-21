@@ -12,6 +12,7 @@
     "Weave.Contracts",
     "Weave.Kernel",
     "Weave.Localization",
+    "Weave.Modules",
     "Weave.Presentation",
     "Weave.Product.Composition",
     "Weave.ReferenceCombat",

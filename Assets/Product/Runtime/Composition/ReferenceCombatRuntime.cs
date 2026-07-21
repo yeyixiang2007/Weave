@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine.InputSystem;
-using VContainer.Unity;
 using Weave.Application;
 using Weave.Contracts;
 using Weave.Kernel;
@@ -16,6 +15,7 @@ using Weave.ReferenceCombat.UI;
 using Weave.Simulation;
 using Weave.UI;
 using Weave.Unity.Adapter;
+using Weave.Unity.Bootstrap;
 using Weave.Unity.Input;
 using Weave.Unity.Presentation;
 using Weave.Unity.SceneFlow;
@@ -172,7 +172,7 @@ namespace Weave.Product.Composition
         }
     }
 
-    public sealed class ReferenceCombatRuntimeCoordinator : IStartable, IDisposable, ITickDebtObserver
+    public sealed class ReferenceCombatRuntimeCoordinator : IBootstrapRuntime, IDisposable, ITickDebtObserver
     {
         private static readonly InputContextId GameplayContext = new InputContextId("gameplay");
         private static readonly InputActionId StrikeAction = new InputActionId("strike");
@@ -198,6 +198,8 @@ namespace Weave.Product.Composition
         private InputCommandAdapter? _inputCommands;
         private UIRouter? _uiRouter;
         private Task? _overviewOpen;
+        private bool _isStarted;
+        private bool _isDisposed;
 
         public ReferenceCombatRuntimeCoordinator(
             ReferenceCombatApplication application,
@@ -234,9 +236,20 @@ namespace Weave.Product.Composition
 
         public TickDebtObservation LastTickDebt { get; private set; }
 
-        public void Start()
+        public async ValueTask StartRuntimeAsync(CancellationToken cancellationToken)
         {
+            if (_isDisposed)
+            {
+                throw new ObjectDisposedException(nameof(ReferenceCombatRuntimeCoordinator));
+            }
+            if (_isStarted)
+            {
+                return;
+            }
+
             _mainThreadDispatcher.VerifyAccess();
+            cancellationToken.ThrowIfCancellationRequested();
+            _isStarted = true;
             _inputFrameSystem = new ReferenceCombatInputFrameSystem(_application, _mainThreadDispatcher);
             _overviewCommands.Bind(_inputFrameSystem);
             var inputAdapter = CreateInputAdapter(_inputFrameSystem);
@@ -293,7 +306,8 @@ namespace Weave.Product.Composition
 
             _uiRouter = router.Value;
             _flow.Bind(router.Value);
-            _overviewOpen = OpenOverviewAsync();
+            _overviewOpen = OpenOverviewAsync(cancellationToken);
+            await _overviewOpen;
         }
 
         private static UIBackendCapability[] RequiredPageCapabilities()
@@ -317,7 +331,24 @@ namespace Weave.Product.Composition
 
         public void Dispose()
         {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _isDisposed = true;
+            StopRuntime();
+        }
+
+        public void StopRuntime()
+        {
+            if (!_isStarted)
+            {
+                return;
+            }
+
             _mainThreadDispatcher.VerifyAccess();
+            _isStarted = false;
             var router = _uiRouter;
             if (router != null)
             {
@@ -373,7 +404,7 @@ namespace Weave.Product.Composition
             _inputCommands?.SetContextActive(!isBlocked);
         }
 
-        private async Task OpenOverviewAsync()
+        private async Task OpenOverviewAsync(CancellationToken cancellationToken)
         {
             var router = _uiRouter;
             if (router == null)
@@ -381,24 +412,15 @@ namespace Weave.Product.Composition
                 return;
             }
 
-            try
+            var opened = await router.PushAsync(
+                new UIScreenRequest(
+                    ReferenceCombatOverviewUGUIScreenFactory.OverviewScreen,
+                    _overviewViewModel),
+                UIRoutePresencePolicy.Reject,
+                cancellationToken);
+            if (!opened.IsSuccess && _uiRouter != null)
             {
-                var opened = await router.PushAsync(
-                    new UIScreenRequest(
-                        ReferenceCombatOverviewUGUIScreenFactory.OverviewScreen,
-                        _overviewViewModel),
-                    UIRoutePresencePolicy.Reject);
-                if (!opened.IsSuccess && _uiRouter != null)
-                {
-                    UnityEngine.Debug.LogError(opened.Error.Message);
-                }
-            }
-            catch (Exception exception)
-            {
-                if (_uiRouter != null)
-                {
-                    UnityEngine.Debug.LogError("Opening the reference combat overview failed: " + exception.Message);
-                }
+                throw new InvalidOperationException(opened.Error.Message);
             }
         }
     }

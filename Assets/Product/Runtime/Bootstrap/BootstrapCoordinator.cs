@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using VContainer.Unity;
@@ -10,12 +11,20 @@ using Weave.Modules;
 
 namespace Weave.Unity.Bootstrap
 {
+    public interface IBootstrapRuntime
+    {
+        ValueTask StartRuntimeAsync(CancellationToken cancellationToken);
+        void StopRuntime();
+    }
+
     public sealed class BootstrapCoordinator : IStartable, IDisposable
     {
         private readonly ModuleHost _moduleHost;
         private readonly ModuleProfile _moduleProfile;
         private readonly RuntimeProfileAsset _runtimeProfile;
         private readonly BootstrapStartupState _startupState;
+        private readonly IReadOnlyList<IBootstrapRuntime> _runtimes;
+        private readonly List<IBootstrapRuntime> _startedRuntimes = new List<IBootstrapRuntime>();
         private readonly CancellationTokenSource _lifetime = new CancellationTokenSource();
         private bool _isDisposed;
 
@@ -23,12 +32,14 @@ namespace Weave.Unity.Bootstrap
             ModuleHost moduleHost,
             ModuleProfile moduleProfile,
             RuntimeProfileAsset runtimeProfile,
-            BootstrapStartupState startupState)
+            BootstrapStartupState startupState,
+            IEnumerable<IBootstrapRuntime>? runtimes = null)
         {
             _moduleHost = moduleHost ?? throw new ArgumentNullException(nameof(moduleHost));
             _moduleProfile = moduleProfile ?? throw new ArgumentNullException(nameof(moduleProfile));
             _runtimeProfile = runtimeProfile ?? throw new ArgumentNullException(nameof(runtimeProfile));
             _startupState = startupState ?? throw new ArgumentNullException(nameof(startupState));
+            _runtimes = (runtimes ?? Array.Empty<IBootstrapRuntime>()).ToArray();
         }
 
         public void Start()
@@ -52,6 +63,12 @@ namespace Weave.Unity.Bootstrap
                     return;
                 }
 
+                foreach (var runtime in _runtimes)
+                {
+                    _startedRuntimes.Add(runtime);
+                    await runtime.StartRuntimeAsync(_lifetime.Token);
+                }
+
                 _startupState.TryMarkRunning();
             }
             catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
@@ -59,6 +76,8 @@ namespace Weave.Unity.Bootstrap
             }
             catch (Exception exception)
             {
+                StopStartedRuntimes();
+                await _moduleHost.StopAsync().ConfigureAwait(false);
                 _startupState.Reject(new[]
                 {
                     CreateDiagnostic(
@@ -79,6 +98,7 @@ namespace Weave.Unity.Bootstrap
             _lifetime.Cancel();
             try
             {
+                StopStartedRuntimes();
                 _moduleHost.StopAsync().AsTask().GetAwaiter().GetResult();
             }
             finally
@@ -86,6 +106,25 @@ namespace Weave.Unity.Bootstrap
                 _startupState.Dispose();
                 _lifetime.Dispose();
             }
+        }
+
+        private void StopStartedRuntimes()
+        {
+            for (var index = _startedRuntimes.Count - 1; index >= 0; index--)
+            {
+                try
+                {
+                    _startedRuntimes[index].StopRuntime();
+                }
+                catch (Exception exception)
+                {
+                    _startupState.Record(CreateDiagnostic(
+                        "bootstrap.runtime.stop_failed",
+                        "Product runtime stop failed: " + exception.Message));
+                }
+            }
+
+            _startedRuntimes.Clear();
         }
 
         private IReadOnlyList<StartupDiagnostic> ToStartupDiagnostics(IReadOnlyList<ModuleDiagnostic> diagnostics)

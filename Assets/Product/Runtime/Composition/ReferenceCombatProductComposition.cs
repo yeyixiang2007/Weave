@@ -29,7 +29,21 @@ namespace Weave.Product.Composition
     public sealed class ReferenceCombatProductComposition : ProductCompositionAsset
     {
         public override ModuleProfile CreateModuleProfile(RuntimeProfileAsset runtimeProfile) =>
-            new ModuleProfile(runtimeProfile.ProfileName, Array.Empty<ModuleManifest>());
+            new ModuleProfile(runtimeProfile.ProfileName, new[]
+            {
+                new ModuleManifest(
+                    "reference-combat.runtime",
+                    new SemanticVersion(1, 0, 0),
+                    typeof(ReferenceCombatRuntimeModule),
+                    AuthorityModel.Local,
+                    DeterminismLevel.Deterministic,
+                    new[]
+                    {
+                        "content.published",
+                        "reference-combat.rules",
+                        "ui.navigation"
+                    })
+            });
 
         public override void Register(IContainerBuilder builder, RuntimeProfileAsset runtimeProfile)
         {
@@ -88,7 +102,8 @@ namespace Weave.Product.Composition
             builder.Register<ReferenceCombatPresentationPolicy>(Lifetime.Singleton);
             builder.Register<ReferenceCombatStrikeImpactCueSink>(Lifetime.Singleton);
             builder.Register<ReferenceCombatCueSink>(Lifetime.Singleton);
-            builder.RegisterEntryPoint<ReferenceCombatRuntimeCoordinator>(Lifetime.Singleton);
+            builder.Register<ReferenceCombatRuntimeCoordinator>(Lifetime.Singleton)
+                .As<IBootstrapRuntime>();
         }
 
         private static ReferenceCombatApplication CreateApplication()
