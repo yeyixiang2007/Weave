@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -87,6 +88,41 @@ namespace Weave.Product.Tests
             Assert.That(overview.activeInHierarchy, Is.True);
             Assert.That(EventSystem.current.currentSelectedGameObject, Is.EqualTo(detailsTrigger.gameObject));
             Assert.That(detailsTrigger.interactable, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator CaptureAcceptanceViewsFromRunningProduct()
+        {
+            yield return LoadBootstrap();
+            Screen.SetResolution(1280, 720, false);
+            yield return null;
+            var mediaDirectory = Path.GetFullPath(Path.Combine(
+                Application.dataPath,
+                "..",
+                "Docs",
+                "Acceptance",
+                "Media"));
+            Directory.CreateDirectory(mediaDirectory);
+            var overview = FindSceneObject(OverviewPage);
+            FindDescendant(overview, "Arabic Locale").GetComponent<Button>().onClick.Invoke();
+            yield return null;
+            CaptureActiveCanvases(Path.Combine(mediaDirectory, "overview-rtl.png"));
+
+            var detailsTrigger = OpenDetailsTrigger(overview);
+            detailsTrigger.onClick.Invoke();
+            yield return WaitForNavigation();
+            yield return WaitForActive(DetailsPage);
+            CaptureActiveCanvases(Path.Combine(mediaDirectory, "combatant-details.png"));
+
+            var details = FindSceneObject(DetailsPage);
+            FindDescendant(details, "Open Strike Confirmation").GetComponent<Button>().onClick.Invoke();
+            yield return WaitForNavigation();
+            yield return WaitForActive(ConfirmationModal);
+            CaptureActiveCanvases(Path.Combine(mediaDirectory, "strike-confirmation.png"));
+
+            Assert.That(File.Exists(Path.Combine(mediaDirectory, "overview-rtl.png")), Is.True);
+            Assert.That(File.Exists(Path.Combine(mediaDirectory, "combatant-details.png")), Is.True);
+            Assert.That(File.Exists(Path.Combine(mediaDirectory, "strike-confirmation.png")), Is.True);
         }
 
         [UnityTest]
@@ -506,6 +542,66 @@ namespace Weave.Product.Tests
             }
 
             Assert.That(FindSceneObjects(name), Is.Empty, name);
+        }
+
+        private static void CaptureActiveCanvases(string path)
+        {
+            const int width = 1280;
+            const int height = 720;
+            var canvases = FindSceneObjects<Canvas>()
+                .Where(canvas => canvas.isActiveAndEnabled)
+                .ToArray();
+            var previousModes = canvases.Select(canvas => canvas.renderMode).ToArray();
+            var previousCameras = canvases.Select(canvas => canvas.worldCamera).ToArray();
+            var previousTarget = RenderTexture.active;
+            var cameraObject = new GameObject("Acceptance Capture Camera");
+            var camera = cameraObject.AddComponent<Camera>();
+            var renderTarget = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+            try
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color32(20, 25, 27, 255);
+                camera.enabled = false;
+                camera.targetTexture = renderTarget;
+                for (var index = 0; index < canvases.Length; index++)
+                {
+                    canvases[index].renderMode = RenderMode.ScreenSpaceCamera;
+                    canvases[index].worldCamera = camera;
+                    canvases[index].planeDistance = 1f;
+                }
+
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = renderTarget;
+                var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                texture.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                texture.Apply();
+                File.WriteAllBytes(path, EncodePng(texture));
+                UnityEngine.Object.Destroy(texture);
+            }
+            finally
+            {
+                for (var index = 0; index < canvases.Length; index++)
+                {
+                    canvases[index].worldCamera = previousCameras[index];
+                    canvases[index].renderMode = previousModes[index];
+                }
+
+                RenderTexture.active = previousTarget;
+                camera.targetTexture = null;
+                UnityEngine.Object.Destroy(renderTarget);
+                UnityEngine.Object.Destroy(cameraObject);
+            }
+        }
+
+        private static byte[] EncodePng(Texture2D texture)
+        {
+            var imageConversion = Type.GetType(
+                "UnityEngine.ImageConversion, UnityEngine.ImageConversionModule",
+                throwOnError: true);
+            var encode = imageConversion!.GetMethod("EncodeToPNG", new[] { typeof(Texture2D) });
+            Assert.That(encode, Is.Not.Null);
+            return (byte[])encode!.Invoke(null, new object[] { texture });
         }
 
         private static GameObject FindSceneObject(string name)

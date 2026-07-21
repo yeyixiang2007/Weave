@@ -82,7 +82,7 @@ Networking and a general-purpose Simulation framework remain outside this delive
 |---|---|---|
 | Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, 226 tests |
 | Unity EditMode | `Build/ci-editmode-results.xml` | Pass, 259 tests |
-| Unity PlayMode | `Build/ci-playmode-results.xml` | Pass, 31 tests, graphical Golden included |
+| Unity PlayMode | `Build/ci-playmode-results.xml` | Pass, 32 tests, graphical Golden and acceptance capture included |
 | Locked restore | `dotnet restore Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --locked-mode` | Pass, SDK `9.0.301` and NuGet lock enforced |
 | Repository baseline | `Tools/Verify-RepositoryBaseline.ps1` | Pass, Unity/SDK/package pins, asmdef boundary, third-party hashes and governance assets |
 | UI View Contract | `Build/ui-view-contract-results.xml` | Pass, 5 tests |
@@ -250,7 +250,7 @@ The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Head
 
 The UI boundary intentionally still excludes generalized layers, deep links, view caching, virtual lists, generalized diffing, additional Backends, and an Editor diagnostics inspector.
 
-`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 226 tests. The unified Unity verification passes 259 EditMode tests in `Build/ci-editmode-results.xml` and 31 graphical PlayMode tests in `Build/ci-playmode-results.xml`. The focused View Router Contract passes 5 tests, navigation PlayMode passes 8 tests, the Golden passes in graphical mode, and the Addressables player-content build succeeds. The representative desktop landscape rendering is nonblank and passes the declared visual tolerance against its baseline.
+`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 226 tests. The unified Unity verification passes 259 EditMode tests in `Build/ci-editmode-results.xml` and 32 graphical PlayMode tests in `Build/ci-playmode-results.xml`. The focused View Router Contract passes 5 tests, navigation PlayMode passes 9 tests including acceptance capture, the Golden passes in graphical mode, and the Addressables player-content build succeeds. The representative desktop landscape rendering is nonblank and passes the declared visual tolerance against its baseline.
 
 The replaceable UI Backend and Localization Adapter are exercised through real page and Modal navigation, cancellation, capability rejection, open-page text and layout replacement, scene changes, long RTL content, Gamepad and pointer input isolation, reduced motion, preference persistence, owner-thread dispatch, Backend replacement, and repeated navigation. The overview loop covers 128 visits with an 8 MiB retained-memory threshold; the Details and Modal loop covers 32 visits with a 12 MiB threshold. Both force managed collection and verify release of bindings, screen scopes, Unity objects, scenes, and the persistent Backend EventSystem. ViewModels remain pure C# and retain neither Unity objects nor mutable Domain Entities.
 
