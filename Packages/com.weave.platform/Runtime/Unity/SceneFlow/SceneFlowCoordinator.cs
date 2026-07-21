@@ -162,6 +162,27 @@ namespace Weave.Unity.SceneFlow
             lease?.Dispose();
         }
 
+        public Result OwnActive(SceneRoute route, IDisposable resource)
+        {
+            if (resource == null) throw new ArgumentNullException(nameof(resource));
+            lock (_stateGate)
+            {
+                if (!_isDisposed
+                    && _activeScope != null
+                    && _activeLease != null
+                    && _activeLease.Route.Equals(route))
+                {
+                    _activeScope.Own(resource);
+                    return Result.Success();
+                }
+            }
+
+            resource.Dispose();
+            return IsDisposed()
+                ? Result.Failure(SceneFlowErrors.FlowDisposed(route))
+                : Result.Failure(SceneFlowErrors.RouteNotActive(route));
+        }
+
         public void Dispose()
         {
             lock (_stateGate)

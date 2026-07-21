@@ -104,7 +104,13 @@ namespace Weave.Tests
         [Test]
         public void PublicResourceProtocolHasNoAddressablesTypes()
         {
-            var protocolTypes = new[] { typeof(IAssetProvider), typeof(AssetHandle<>), typeof(AssetProviderDiagnostics) };
+            var protocolTypes = new[]
+            {
+                typeof(IAssetProvider),
+                typeof(AssetHandle<>),
+                typeof(AssetPreloadScope),
+                typeof(AssetProviderDiagnostics)
+            };
 
             foreach (var type in protocolTypes)
             {
@@ -120,6 +126,78 @@ namespace Weave.Tests
             }
         }
 
+        [Test]
+        public void ConcurrentLoadsShareAdapterLeaseUntilEveryHandleReleases()
+        {
+            var id = new ContentId("shared.fixture");
+            var adapter = new RecordingAddressablesAdapter();
+            adapter.Add("shared/fixture", "value");
+            adapter.DeferLoads();
+            var provider = new AddressablesAssetProvider(Catalog(id, "shared/fixture"), adapter);
+
+            var first = provider.LoadAsync<string>(id);
+            var second = provider.LoadAsync<string>(id);
+            Assert.That(adapter.LoadCount, Is.EqualTo(1));
+            adapter.CompleteLoads();
+            var firstResult = first.GetAwaiter().GetResult();
+            var secondResult = second.GetAwaiter().GetResult();
+
+            Assert.That(firstResult.IsSuccess, Is.True);
+            Assert.That(secondResult.IsSuccess, Is.True);
+            Assert.That(provider.GetDiagnostics().ActiveHandles, Is.EqualTo(2));
+            firstResult.Value.Dispose();
+            Assert.That(adapter.ReleaseCount, Is.Zero);
+            secondResult.Value.Dispose();
+            Assert.That(adapter.ReleaseCount, Is.EqualTo(1));
+            Assert.That(provider.GetDiagnostics().ActiveHandles, Is.Zero);
+        }
+
+        [Test]
+        public void CancellingOneSharedWaiterDoesNotCancelTheRemainingLoad()
+        {
+            var id = new ContentId("shared.cancel.fixture");
+            var adapter = new RecordingAddressablesAdapter();
+            adapter.Add("shared/cancel", "value");
+            adapter.DeferLoads();
+            var provider = new AddressablesAssetProvider(Catalog(id, "shared/cancel"), adapter);
+            using var cancellation = new CancellationTokenSource();
+
+            var cancelled = provider.LoadAsync<string>(id, cancellation.Token);
+            var retained = provider.LoadAsync<string>(id);
+            cancellation.Cancel();
+            adapter.CompleteLoads();
+            var cancelledResult = cancelled.GetAwaiter().GetResult();
+            var retainedResult = retained.GetAwaiter().GetResult();
+
+            Assert.That(cancelledResult.Error.Code, Is.EqualTo("asset.cancelled"));
+            Assert.That(retainedResult.IsSuccess, Is.True);
+            Assert.That(adapter.LoadCount, Is.EqualTo(1));
+            Assert.That(adapter.ReleaseCount, Is.Zero);
+            retainedResult.Value.Dispose();
+            Assert.That(adapter.ReleaseCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void PreloadScopeRetainsDistinctAssetsUntilScopeDisposal()
+        {
+            var id = new ContentId("preload.fixture");
+            var adapter = new RecordingAddressablesAdapter();
+            adapter.Add("preload/fixture", "value");
+            var provider = new AddressablesAssetProvider(Catalog(id, "preload/fixture"), adapter);
+
+            var preloaded = provider.PreloadScopeAsync(new[] { id, id }).GetAwaiter().GetResult();
+
+            Assert.That(preloaded.IsSuccess, Is.True);
+            Assert.That(preloaded.Value.ContentIds, Is.EqualTo(new[] { id }));
+            Assert.That(provider.GetDiagnostics().ActiveHandles, Is.EqualTo(1));
+            Assert.That(adapter.LoadCount, Is.EqualTo(1));
+            Assert.That(adapter.ReleaseCount, Is.Zero);
+            preloaded.Value.Dispose();
+            preloaded.Value.Dispose();
+            Assert.That(adapter.ReleaseCount, Is.EqualTo(1));
+            Assert.That(provider.GetDiagnostics().ActiveHandles, Is.Zero);
+        }
+
         private static AddressablesAssetCatalog Catalog(ContentId id, string address) =>
             new AddressablesAssetCatalog(new[] { new AddressablesAssetBinding(id, address) });
 
@@ -131,20 +209,44 @@ namespace Weave.Tests
 
             public int ReleaseCount { get; private set; }
 
+            public int LoadCount { get; private set; }
+
             public bool WaitForCancellation { get; set; }
 
             public bool IgnoreCancellation { get; set; }
 
+            private TaskCompletionSource<bool>? _loadGate;
+
             public void Add(string address, object asset) => _assets.Add(address, asset);
+
+            public void DeferLoads() =>
+                _loadGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public void CompleteLoads() => _loadGate?.TrySetResult(true);
 
             public async Task<Result<AddressablesAssetLease>> LoadAsync(
                 string address,
                 CancellationToken cancellationToken)
             {
                 LastAddress = address;
+                LoadCount++;
                 if (WaitForCancellation && !IgnoreCancellation)
                 {
                     await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                }
+
+                if (_loadGate != null)
+                {
+                    if (IgnoreCancellation)
+                    {
+                        await _loadGate.Task;
+                    }
+                    else
+                    {
+                        var cancelled = Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                        if (await Task.WhenAny(_loadGate.Task, cancelled) != _loadGate.Task)
+                            cancellationToken.ThrowIfCancellationRequested();
+                    }
                 }
 
                 if (!_assets.TryGetValue(address, out var asset))

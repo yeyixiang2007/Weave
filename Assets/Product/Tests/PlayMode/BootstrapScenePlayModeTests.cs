@@ -9,6 +9,7 @@ using UnityEngine.TestTools;
 using VContainer;
 using Weave.Product.Composition;
 using Weave.ReferenceCombat;
+using Weave.Resources;
 using Weave.Unity.Adapter;
 using Weave.Unity.Bootstrap;
 using Weave.Modules;
@@ -52,11 +53,14 @@ namespace Weave.Product.Tests
             Assert.That(arenaEntry.IsScopeActive, Is.True);
             Assert.That(arenaEntry.ScopeActivationCount, Is.EqualTo(1));
             var runtime = (ReferenceCombatRuntimeCoordinator)scope.Container.Resolve<IBootstrapRuntime>();
+            var assets = scope.Container.Resolve<IAssetProvider>();
+            Assert.That(assets.GetDiagnostics().ActiveHandles, Is.EqualTo(4));
 
             runtime.StopRuntime();
 
             Assert.That(arenaEntry.IsScopeActive, Is.False);
             Assert.That(arenaEntry.ScopeReleaseCount, Is.EqualTo(1));
+            Assert.That(assets.GetDiagnostics().ActiveHandles, Is.Zero);
             for (var frame = 0; frame < 120 && SceneManager.GetSceneByName("ReferenceCombatArena").isLoaded; frame++)
             {
                 yield return null;

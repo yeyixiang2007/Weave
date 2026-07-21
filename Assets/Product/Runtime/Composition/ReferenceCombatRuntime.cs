@@ -12,6 +12,7 @@ using Weave.Presentation;
 using Weave.ReferenceCombat;
 using Weave.ReferenceCombat.Presentation;
 using Weave.ReferenceCombat.UI;
+using Weave.Resources;
 using Weave.Simulation;
 using Weave.UI;
 using Weave.Unity.Adapter;
@@ -188,6 +189,7 @@ namespace Weave.Product.Composition
         private readonly ReferenceCombatCueSink _cueSink;
         private readonly UnityAudioBackend _audio;
         private readonly UnityVfxBackend _vfx;
+        private readonly IAssetProvider _assetProvider;
         private readonly SceneFlowCoordinator _sceneFlow;
         private readonly ReferenceCombatOverviewCommandGateway _overviewCommands;
         private readonly ReferenceCombatOverviewPageViewModel _overviewViewModel;
@@ -215,6 +217,7 @@ namespace Weave.Product.Composition
             ReferenceCombatCueSink cueSink,
             UnityAudioBackend audio,
             UnityVfxBackend vfx,
+            IAssetProvider assetProvider,
             SceneFlowCoordinator sceneFlow,
             ReferenceCombatOverviewCommandGateway overviewCommands,
             ReferenceCombatOverviewPageViewModel overviewViewModel,
@@ -233,6 +236,7 @@ namespace Weave.Product.Composition
             _cueSink = cueSink ?? throw new ArgumentNullException(nameof(cueSink));
             _audio = audio ?? throw new ArgumentNullException(nameof(audio));
             _vfx = vfx ?? throw new ArgumentNullException(nameof(vfx));
+            _assetProvider = assetProvider ?? throw new ArgumentNullException(nameof(assetProvider));
             _sceneFlow = sceneFlow ?? throw new ArgumentNullException(nameof(sceneFlow));
             _overviewCommands = overviewCommands ?? throw new ArgumentNullException(nameof(overviewCommands));
             _overviewViewModel = overviewViewModel ?? throw new ArgumentNullException(nameof(overviewViewModel));
@@ -267,6 +271,27 @@ namespace Weave.Product.Composition
             {
                 _isStarted = false;
                 throw new InvalidOperationException(arenaEntry.Error.Message);
+            }
+
+            var preloaded = await _assetProvider.PreloadScopeAsync(
+                new[]
+                {
+                    ReferenceCombatStrikeImpactContent.Audio,
+                    ReferenceCombatStrikeImpactContent.Vfx,
+                    ReferenceCombatViewContent.Details,
+                    ReferenceCombatViewContent.Confirmation
+                },
+                cancellationToken,
+                TimeSpan.FromSeconds(10));
+            if (!preloaded.IsSuccess)
+            {
+                throw new InvalidOperationException(preloaded.Error.Message);
+            }
+
+            var preloadOwnership = _sceneFlow.OwnActive(ArenaRoute, preloaded.Value);
+            if (!preloadOwnership.IsSuccess)
+            {
+                throw new InvalidOperationException(preloadOwnership.Error.Message);
             }
 
             _inputFrameSystem = new ReferenceCombatInputFrameSystem(_application, _mainThreadDispatcher);

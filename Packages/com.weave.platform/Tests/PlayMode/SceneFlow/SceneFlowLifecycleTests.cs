@@ -204,6 +204,29 @@ namespace Weave.Tests.SceneFlow
         }
 
         [UnityTest]
+        public IEnumerator ActiveRouteOwnsLateResourcesAndRejectsMismatchedRoutes()
+        {
+            var backend = new ControlledBackend();
+            var route = new SceneRoute("active-owned-scene");
+            backend.CompleteLoad(route);
+            using var coordinator = new SceneFlowCoordinator(backend);
+            var enterTask = coordinator.EnterAsync(route, TimeSpan.FromSeconds(5));
+            yield return Await(enterTask);
+            var owned = new RecordingResource();
+            var rejected = new RecordingResource();
+
+            var ownership = coordinator.OwnActive(route, owned);
+            var rejection = coordinator.OwnActive(new SceneRoute("inactive-scene"), rejected);
+            coordinator.Exit();
+
+            Assert.That(ownership.IsSuccess, Is.True);
+            Assert.That(rejection.IsSuccess, Is.False);
+            Assert.That(rejection.Error.Code, Is.EqualTo("scene.route.not_active"));
+            Assert.That(rejected.DisposeCount, Is.EqualTo(1));
+            Assert.That(owned.DisposeCount, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator RepeatedEntryLeavesOnlyTheCurrentScopeAlive()
         {
             var backend = new ControlledBackend();

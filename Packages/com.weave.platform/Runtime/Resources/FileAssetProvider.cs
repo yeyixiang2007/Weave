@@ -87,15 +87,34 @@ namespace Weave.Resources
             }
         }
 
-        public async Task<Result> PreloadAsync(IEnumerable<ContentId> ids, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
+        public async Task<Result<AssetPreloadScope>> PreloadScopeAsync(
+            IEnumerable<ContentId> ids,
+            CancellationToken cancellationToken = default,
+            TimeSpan? timeout = null)
         {
             if (ids == null) throw new ArgumentNullException(nameof(ids));
-            foreach (var id in ids)
+            var distinct = new List<ContentId>();
+            var seen = new HashSet<ContentId>();
+            foreach (var id in ids) if (seen.Add(id)) distinct.Add(id);
+            var handles = new List<IDisposable>();
+            foreach (var id in distinct)
             {
                 var loaded = await LoadAsync<object>(id, cancellationToken, timeout).ConfigureAwait(false);
-                if (!loaded.IsSuccess) return Result.Failure(loaded.Error);
-                loaded.Value.Dispose();
+                if (!loaded.IsSuccess)
+                {
+                    for (var index = handles.Count - 1; index >= 0; index--) handles[index].Dispose();
+                    return Result<AssetPreloadScope>.Failure(loaded.Error);
+                }
+                handles.Add(loaded.Value);
             }
+            return Result<AssetPreloadScope>.Success(new AssetPreloadScope(distinct.AsReadOnly(), handles));
+        }
+
+        public async Task<Result> PreloadAsync(IEnumerable<ContentId> ids, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
+        {
+            var preloaded = await PreloadScopeAsync(ids, cancellationToken, timeout).ConfigureAwait(false);
+            if (!preloaded.IsSuccess) return Result.Failure(preloaded.Error);
+            preloaded.Value.Dispose();
             return Result.Success();
         }
 

@@ -310,7 +310,7 @@
               <tr><td>Product 存档</td><td>不可变 DTO、领域校验、原子文件、recovery、节流写入、启动恢复</td><td>Reference Combat persistence tests 与关闭死锁回归</td><td class="status pass">通过</td></tr>
               <tr><td>Published GameData</td><td>Product 从提交的 Manifest 与 MessagePack definitions 加载</td><td>Hash、长度、Schema、版本与兼容性拒绝路径</td><td class="status pass">通过</td></tr>
               <tr><td>Audio / VFX</td><td>Addressables-backed AudioSource 与 ParticleSystem，容量与故障隔离</td><td>StrikeImpact PlayMode、长循环、零活动 Handle</td><td class="status pass">通过</td></tr>
-              <tr><td>高级资源策略</td><td>基础 Handle、缓存与释放存在；共享 in-flight、依赖去重、保留 preload、重试与 Catalog 切换未完成</td><td>Coverage Ledger 已降级为 Partial</td><td class="status partial">部分</td></tr>
+              <tr><td>高级资源策略</td><td>同 ContentId 共享 in-flight Lease；调用方取消隔离；引用计数 Handle；可持有 preload scope 由 Arena SceneScope 所有</td><td>Headless resource contracts 230/230；Bootstrap PlayMode 断言四个预加载 Handle 在 StopRuntime 后归零</td><td class="status pass">通过（范围内）</td></tr>
             </tbody>
           </table>
         </div>
@@ -323,7 +323,7 @@
         </div>
         <div class="residuals">
           <div class="residual"><h3>IL2CPP Player Gate</h3><p>Compatibility Matrix 已明确未验证。需要在受支持目标上完成 Player build、启动与 AOT smoke evidence。</p></div>
-          <div class="residual"><h3>高级资源生命周期</h3><p>补齐并发 in-flight 与依赖去重、可持有 preload scope、可观测重试、远程完整性与 Catalog 热切换。</p></div>
+          <div class="residual"><h3>资源发布与恢复策略</h3><p>共享 in-flight 与 retained preload 已完成；依赖图去重、可观测重试、远程完整性与 Catalog 热切换仍未实现。本次 Unity 复验需在占用项目的 Editor 退出后重跑。</p></div>
           <div class="residual"><h3>安全存储边界</h3><p>Settings Hash/HMAC Contract 已有，但生产密钥来源、敏感字段 Port 和 development/production 签名策略仍需落地。</p></div>
           <div class="residual"><h3>远程发布闭环</h3><p>当前 Product 使用提交内的 published content。CDN、缓存、Channel 回滚与环境凭据隔离不在本次通过范围。</p></div>
         </div>
@@ -338,7 +338,7 @@
           <div class="command"><strong>Repository baseline</strong><code>./Tools/Verify-RepositoryBaseline.ps1</code></div>
           <div class="command"><strong>Naming gate</strong><code>./Tools/Verify-ImplementationNaming.ps1</code></div>
           <div class="command"><strong>Locked restore</strong><code>dotnet restore Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --locked-mode</code></div>
-          <div class="command"><strong>Headless</strong><code>dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1</code></div>
+          <div class="command"><strong>Headless</strong><code>dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1</code>（当前 230/230）</div>
           <div class="command"><strong>Unity full gate</strong><code>./Tools/Invoke-UnityVerification.ps1</code></div>
           <div class="command"><strong>Result artifacts</strong><code>Build/ci-editmode-results.xml</code> · <code>Build/ci-playmode-results.xml</code></div>
         </div>

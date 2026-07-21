@@ -75,5 +75,11 @@ namespace Weave.Unity.SceneFlow
             ErrorCategory.Unavailable,
             $"Scene flow cannot load '{route}' after shutdown.",
             false);
+
+        public static Error RouteNotActive(SceneRoute route) => new Error(
+            "scene.route.not_active",
+            ErrorCategory.Conflict,
+            $"Scene route '{route}' is not the active scene scope.",
+            true);
     }
 }

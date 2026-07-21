@@ -177,14 +177,14 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | QS-06 | Pass | Stable ContentId mappings survive address changes | Addressables catalog contract fixture | Independent Verifier |
 | QS-08 | Pass | Supported save schemas migrate explicitly and preserve source data on failure | Migration preservation and failure tests | Independent Verifier |
 | QS-17 | Pass | Interrupted or corrupted local writes recover the last valid envelope; Reference Combat restores a validated immutable checkpoint and continues from it | Persistence and Product checkpoint tests | Independent Verifier |
-| QS-18 | Partial | Handle cancellation, timeout, duplicate release, bounded cache diagnostics, SceneScope release and Product Addressables teardown are verified. Shared in-flight and dependency deduplication, retained preload scopes, retry policy and catalog switching are not implemented. | Resource provider fixtures, real Arena lifecycle and StrikeImpact PlayMode | Independent Verifier |
+| QS-18 | Partial | Handle cancellation, timeout, duplicate release, bounded cache diagnostics, shared in-flight loading, caller-isolated cancellation, retained preload scopes, SceneScope release and Product Addressables teardown are implemented. Dependency-graph deduplication, retry policy and catalog switching are not implemented. | Headless resource contracts (230/230); Bootstrap lifecycle assertion; Unity full re-verification pending Editor project lock release | Independent Verifier |
 
 ## Decision Conformance
 
 | Decision | Disposition | Evidence |
 |---|---|---|
 | ADR-006 | Pass | Fixed tick, explicit Seed, named random streams, stable scheduling, bounded catch-up, snapshots, state hash, and MessagePack replay are implemented in pure C# |
-| ADR-011/012/017/021/032 | Partial | ContentId resources, Addressables boundary, versioned saves, layered settings, integrity checks, deterministic JSON/AOT fixtures and Product checkpoint recovery are implemented. Advanced Addressables deduplication, retained preload and catalog switching remain open. | Headless contract suite and Product verification |
+| ADR-011/012/017/021/032 | Partial | ContentId resources, Addressables boundary, versioned saves, layered settings, integrity checks, deterministic JSON/AOT fixtures, Product checkpoint recovery, shared Addressables loads and retained preload scopes are implemented. Dependency-graph deduplication, retry policy and catalog switching remain open. | Headless contract suite and Product verification; Unity re-verification pending Editor project lock release |
 
 ## Risk Status
 
@@ -198,7 +198,7 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | R-42 | Mitigated | Frame catch-up is capped and Tick Debt remains observable until recovered |
 | R-45 | Mitigated | Host, Aggregate, Entity, and Effect mutations enforce owner-thread writes; background data enters only at synchronization points |
 | Save and content tampering | Mitigated | Hash verification precedes decode; migration failures preserve source; invalid signatures are rejected | Persistence and settings security tests |
-| Resource lifetime drift | Mitigated | Idempotent release, cancellation cleanup, bounded provider cache, Audio/VFX capacity, pooled instance ownership, long-loop managed collection, and zero Addressables handles after runtime disposal are contract-tested | Provider contract fixtures; `UnityAudioVfxBackendTests`; `ReferenceCombatStrikeImpactPlayModeTests` |
+| Resource lifetime drift | Mitigated | Idempotent release, caller-isolated shared-load cancellation, shared Lease reference counting, retained preload scopes, bounded provider cache, Audio/VFX capacity, pooled instance ownership, long-loop managed collection, and zero Addressables handles after runtime disposal are contract-tested | Headless resource contracts; Bootstrap lifecycle assertion; `UnityAudioVfxBackendTests`; `ReferenceCombatStrikeImpactPlayModeTests` |
 | Presentation policy and backend failure drift | Mitigated | Mute, VFX disable, reduced motion, capacity rejection, backend failure, and cancellation remain presentation-only diagnostics and cannot roll back a committed strike | `RuntimeChainTests`; `UnityAudioVfxBackendTests`; `ReferenceCombatStrikeImpactPlayModeTests` |
 | UI Binding lifetime drift | Mitigated | Rebind, unbind, idempotent disposal, observer release, and GC collectibility are verified under navigation churn |
 | Backend compatibility late failure | Mitigated | Required capabilities are validated before any screen is opened; Backend replacement closes the active screen first |

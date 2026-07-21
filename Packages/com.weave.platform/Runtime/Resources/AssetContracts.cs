@@ -13,6 +13,8 @@ namespace Weave.Resources
     {
         Task<Result<AssetHandle<T>>> LoadAsync<T>(ContentId contentId, CancellationToken cancellationToken = default, TimeSpan? timeout = null);
 
+        Task<Result<AssetPreloadScope>> PreloadScopeAsync(IEnumerable<ContentId> contentIds, CancellationToken cancellationToken = default, TimeSpan? timeout = null);
+
         Task<Result> PreloadAsync(IEnumerable<ContentId> contentIds, CancellationToken cancellationToken = default, TimeSpan? timeout = null);
 
         AssetProviderDiagnostics GetDiagnostics();
@@ -38,6 +40,35 @@ namespace Weave.Resources
         public void Dispose()
         {
             Interlocked.Exchange(ref _release, null)?.Invoke();
+        }
+    }
+
+    public sealed class AssetPreloadScope : IDisposable
+    {
+        private List<IDisposable>? _handles;
+
+        internal AssetPreloadScope(
+            IReadOnlyList<ContentId> contentIds,
+            IEnumerable<IDisposable> handles)
+        {
+            ContentIds = contentIds ?? throw new ArgumentNullException(nameof(contentIds));
+            _handles = handles == null
+                ? throw new ArgumentNullException(nameof(handles))
+                : new List<IDisposable>(handles);
+        }
+
+        public IReadOnlyList<ContentId> ContentIds { get; }
+
+        public bool IsDisposed => _handles == null;
+
+        public void Dispose()
+        {
+            var handles = Interlocked.Exchange(ref _handles, null);
+            if (handles == null) return;
+            for (var index = handles.Count - 1; index >= 0; index--)
+            {
+                handles[index].Dispose();
+            }
         }
     }
 

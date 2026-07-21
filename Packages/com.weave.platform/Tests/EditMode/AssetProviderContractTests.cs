@@ -65,5 +65,21 @@ namespace Weave.Tests
             loaded.Value.Dispose();
             Assert.That(provider.GetDiagnostics().LeakedContentIds, Is.Empty);
         }
+
+        [Test]
+        public void PreloadScopeKeepsDistinctMemoryAssetsReferencedUntilDisposed()
+        {
+            var provider = new MemoryAssetProvider();
+            var id = new ContentId("preload.memory.fixture");
+            provider.Register(id, "value");
+
+            var preloaded = provider.PreloadScopeAsync(new[] { id, id }).GetAwaiter().GetResult();
+
+            Assert.That(preloaded.IsSuccess, Is.True);
+            Assert.That(preloaded.Value.ContentIds, Is.EqualTo(new[] { id }));
+            Assert.That(provider.GetDiagnostics().ActiveHandles, Is.EqualTo(1));
+            preloaded.Value.Dispose();
+            Assert.That(provider.GetDiagnostics().ActiveHandles, Is.Zero);
+        }
     }
 }
