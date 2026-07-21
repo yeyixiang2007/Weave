@@ -1,0 +1,40 @@
+{
+  "artifacts": [
+    {
+      "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/MessagePack.Annotations.dll",
+      "sha256": "8a4600fa4fa8d63d816e725adf7167532938db33195b827334e9c5f8ef34206e"
+    },
+    {
+      "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/MessagePack.dll",
+      "sha256": "45f787d35fd18f3f5b8aaed0b684b6e467f52e16b7aafe36b573ea449009301d"
+    },
+    {
+      "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/Microsoft.Bcl.AsyncInterfaces.dll",
+      "sha256": "92d094a2edcb7686f221c815186c384b4b010d4c56c5b2d3825b0e8c549841da"
+    },
+    {
+      "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/Microsoft.NET.StringTools.dll",
+      "sha256": "389aacd0e9c261fcfb417c75d602bba4be80031b9472f623dfbcd4bd46aa1bd8"
+    },
+    {
+      "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/System.Collections.Immutable.dll",
+      "sha256": "1200b0d64b654c3181e80824ba26d821235fca03bc8d2f3749ee706dfcc5af97"
+    },
+    {
+      "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/System.Runtime.CompilerServices.Unsafe.dll",
+      "sha256": "01748200f2400c742aa689f1f5101bd6298efdfd92c00c18f4fa473847235ba9"
+    },
+    {
+      "path": "Packages/com.weave.platform/Editor/ThirdParty/CsvHelper/CsvHelper.dll",
+      "sha256": "8072bfdfea6744f7d81a909c640ff0e17a2363e30d2918e961c090d13536d1ca"
+    },
+    {
+      "path": "Assets/Product/Resources/Fonts/NotoSans.ttf",
+      "sha256": "b85c38ecea8a7cfb39c24e395a4007474fa5a4fc864f6ee33309eb4948d232d5"
+    },
+    {
+      "path": "Assets/Product/Resources/Fonts/NotoSansArabic.ttf",
+      "sha256": "ceea25b464a656dc3b26849bab9356740401af62aedf1bfa8b7f0d9b75925b1b"
+    }
+  ]
+}

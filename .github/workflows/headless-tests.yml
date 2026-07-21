@@ -1,17 +1,33 @@
-name: Headless Tests
+name: Repository Verification
 
 on:
   push:
   pull_request:
 
 jobs:
-  test:
+  headless:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: true
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.0.x
+          global-json-file: global.json
+      - run: dotnet restore Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --locked-mode
       - shell: pwsh
         run: ./Tools/Verify-ImplementationNaming.ps1
-      - run: dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release
+      - shell: pwsh
+        run: ./Tools/Verify-RepositoryBaseline.ps1
+      - run: dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1
+
+  unity:
+    runs-on: [self-hosted, Windows, X64, unity-2022.3.62f3c1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - shell: pwsh
+        run: ./Tools/Verify-RepositoryBaseline.ps1
+      - shell: pwsh
+        run: ./Tools/Invoke-UnityVerification.ps1

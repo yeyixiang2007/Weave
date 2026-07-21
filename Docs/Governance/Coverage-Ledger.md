@@ -2,7 +2,7 @@
 
 ## Scope
 
-The verified runtime provides a pure C# reference combat path and ViewModel binding, plus a Unity host with one Bootstrap Scene, VContainer composition, centralized frame execution, Input System mapping, cancellable additive SceneFlow, semantic presentation cues, and a real UGUI and TMP page flow. A committed StrikeResolved event now drives a StrikeImpact cue through replaceable pure C# Audio and VFX contracts into Addressables-backed AudioSource and ParticleSystem adapters. The UI Router owns page and Modal stacks across Overview, Combatant Details, and Strike Confirmation while the UGUI Backend remains replaceable. Localization Adapter replacement, durable accessibility preferences, and owner-thread accessibility dispatch are part of the verified runtime contract.
+The verified runtime provides a pure C# reference combat path and ViewModel binding, plus a Unity host with a validated Bootstrap entry and a real additive Reference Combat Arena, VContainer composition, centralized frame execution, persisted keyboard and gamepad Input System overrides, cancellable additive SceneFlow, semantic presentation cues, and a real UGUI and TMP page flow. A committed StrikeResolved event drives a StrikeImpact cue through replaceable pure C# Audio and VFX contracts into Addressables-backed AudioSource and ParticleSystem adapters. The UI Router owns page and Modal stacks across Overview, Combatant Details, and Strike Confirmation while the UGUI Backend remains replaceable. Localization Adapter replacement, durable accessibility preferences, owner-thread accessibility dispatch, and validated recoverable Reference Combat checkpoints are part of the verified runtime contract.
 
 Networking and a general-purpose Simulation framework remain outside this delivery. Persistence, resource contracts, settings layering, local integrity checks, and replaceable resource backends are covered below. Unity Addressables wiring remains behind the resource adapter contract. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
 
@@ -31,7 +31,11 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | `7e5afdc` | File authoring fixtures, graph artifact determinism, and Unity binding artifact/hash stability after asset moves | `ContentPipelineTests`; `UnityAssetBindingTests` |
 | `1d4e2f7` | Graph source metadata uniqueness and UTF-8 BOM handling | `ContentPipelineTests.GraphSourceAcceptsUtfEightBomAndRejectsRepeatedMetadata` |
 | `56d07a0` | Physical filesystem interruption restores the previous release | `ContentPipelineTests.PhysicalPublishFailureRestoresPreviousRelease` |
-| Persistence and resource security contracts | Recoverable local saves, resource provider contracts, layered settings, and content integrity checks | Headless contract suite and AOT save golden fixture |
+| `fae743d`, `f8d048e` | Failed Application transactions roll back state, replay, receipts and random streams; background results merge by stable domain key | Application, Simulation and Reference Combat regression tests |
+| `042157a` | Bootstrap enters a real additive Combat Arena and SceneScope releases before scene unload | Bootstrap EditMode and PlayMode lifecycle tests |
+| `12e9647` | Reference Combat checkpoints validate immutable DTOs, restore before UI startup, serialize writes and recover the last valid file | Product persistence tests and full PlayMode runtime |
+| `3d9fba7` | Keyboard and gamepad overrides persist through Device settings; shutdown cannot deadlock on a pending checkpoint | Product input binding and persistence shutdown tests |
+| Persistence and resource security contracts | Recoverable local saves, resource provider contracts, layered settings, and content integrity checks | Headless contract suite, Product checkpoint tests and AOT save golden fixture |
 | `f2d74bd` | Pinned Input System and VContainer package resolution | Unity package lock with the VContainer commit hash |
 | `bff401a` | Centralized frame loop, owner-thread dispatcher, and input command mapping | `WeavePlayerLoopTests`; `InputCommandAdapterTests` |
 | `8f48068` | Committed typed events map to semantic cues without affecting authority | `ReferenceCombatPresentationTests`; `PresentationFrameSystemTests` |
@@ -76,9 +80,11 @@ Networking and a general-purpose Simulation framework remain outside this delive
 
 | Gate | Command or Evidence | Result |
 |---|---|---|
-| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, 215 tests |
-| Unity EditMode | `Build/ui-view-full-editmode-results.xml` | Pass, 239 tests |
-| Unity PlayMode | `Build/ui-view-full-playmode-results.xml` | Pass, 30 tests |
+| Headless | `dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` | Pass, 226 tests |
+| Unity EditMode | `Build/ci-editmode-results.xml` | Pass, 259 tests |
+| Unity PlayMode | `Build/ci-playmode-results.xml` | Pass, 31 tests, graphical Golden included |
+| Locked restore | `dotnet restore Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --locked-mode` | Pass, SDK `9.0.301` and NuGet lock enforced |
+| Repository baseline | `Tools/Verify-RepositoryBaseline.ps1` | Pass, Unity/SDK/package pins, asmdef boundary, third-party hashes and governance assets |
 | UI View Contract | `Build/ui-view-contract-results.xml` | Pass, 5 tests |
 | StrikeImpact PlayMode | `Build/strike-presentation-playmode-results.xml` | Pass, real Addressables audio and VFX, bounded churn, and release |
 | Addressables content | `Build/strike-presentation-addressables.log` | Pass, player content built successfully with Addressables 1.21.21 |
@@ -106,7 +112,9 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | Content serialization and publishing | Pass | Golden fixtures, artifact ordering, manifest integrity, physical publish, interruption recovery |
 | Unity Asset Binding | Pass | `UnityAssetBindingTests` compares binding bytes and Manifest hashes before and after GUID-preserving asset move |
 | Unity runtime chain | Pass | `RuntimeChainTests.InputCommandBecomesCommittedEventAndPresentationCue`; `BootstrapScenePlayModeTests.BootstrapSceneStartsValidatedRuntime` |
-| Scene lifecycle | Pass | `SceneFlowLifecycleTests` covers cancellation, timeout, late lease release, replacement, scope cleanup, and owner-thread rejection |
+| Scene lifecycle | Pass | `SceneFlowLifecycleTests` covers cancellation, timeout, late lease release, replacement and owner-thread rejection; `BootstrapScenePlayModeTests` proves real Arena activation, Scope release and scene unload |
+| Product persistence | Pass | Reference Combat DTO validation, hash-protected atomic files, recovery fallback, checkpoint restore and post-restore continuation |
+| Input rebinding | Pass | Stable action and binding identifiers preserve keyboard and gamepad overrides across map recreation; malformed settings fall back to defaults |
 | Presentation authority | Pass | `ReferenceCombatPresentationTests` proves cue failures do not roll back or replay committed rules |
 | Binding lifecycle | Pass | `RepeatedBindingLifetimeLeavesNoObserversConnected`; idempotent unbind and disposal checks |
 | UI Router and Backend replacement | Pass | `ReplacingBackendClosesActiveScreenBeforeNewBackendUse`; `RouterReplacementPreservesBackendEventSystemAndFocus` |
@@ -168,15 +176,15 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | QS-03 | Pass | Local save storage is replaceable through injected contracts | Save round trip and adapter composition tests | Independent Verifier |
 | QS-06 | Pass | Stable ContentId mappings survive address changes | Addressables catalog contract fixture | Independent Verifier |
 | QS-08 | Pass | Supported save schemas migrate explicitly and preserve source data on failure | Migration preservation and failure tests | Independent Verifier |
-| QS-17 | Pass | Interrupted or corrupted local writes recover the last valid envelope | Cancellation and recovery tests | Independent Verifier |
-| QS-18 | Pass | Handles cancel, timeout, duplicate release, cache budget, and leak diagnostics | Resource provider contract fixtures | Independent Verifier |
+| QS-17 | Pass | Interrupted or corrupted local writes recover the last valid envelope; Reference Combat restores a validated immutable checkpoint and continues from it | Persistence and Product checkpoint tests | Independent Verifier |
+| QS-18 | Partial | Handle cancellation, timeout, duplicate release, bounded cache diagnostics, SceneScope release and Product Addressables teardown are verified. Shared in-flight and dependency deduplication, retained preload scopes, retry policy and catalog switching are not implemented. | Resource provider fixtures, real Arena lifecycle and StrikeImpact PlayMode | Independent Verifier |
 
 ## Decision Conformance
 
 | Decision | Disposition | Evidence |
 |---|---|---|
 | ADR-006 | Pass | Fixed tick, explicit Seed, named random streams, stable scheduling, bounded catch-up, snapshots, state hash, and MessagePack replay are implemented in pure C# |
-| ADR-011/012/017/021/032 | Pass | ContentId resources, Addressables boundary, versioned saves, layered settings, integrity checks, and deterministic JSON/AOT fixtures | Headless contract suite |
+| ADR-011/012/017/021/032 | Partial | ContentId resources, Addressables boundary, versioned saves, layered settings, integrity checks, deterministic JSON/AOT fixtures and Product checkpoint recovery are implemented. Advanced Addressables deduplication, retained preload and catalog switching remain open. | Headless contract suite and Product verification |
 
 ## Risk Status
 
@@ -202,7 +210,7 @@ Networking and a general-purpose Simulation framework remain outside this delive
 
 Snapshots capture immutable authoritative product state and its hash. This delivery does not claim resumable rollback from a snapshot because command receipt state, scheduler contents, and random stream state are not restored by `SnapshotStore`.
 
-The base determinism contract is scoped to the declared Headless and Unity compatibility matrix. It does not claim lockstep networking, cross-architecture floating-point equivalence, or Unity Physics determinism.
+The base determinism contract is scoped to the declared Headless and Unity compatibility matrix. It does not claim lockstep networking, cross-architecture floating-point equivalence, Unity Physics determinism, or an IL2CPP player build. IL2CPP remains unverified until a supported target build runs in the release gate.
 
 The UI delivery now includes typed property, list, and command binding, ContentId-backed View handles, Addressables ownership for the Details and Confirmation View assets, cancellable transitions, and graceful `CloseAsync`. It does not include generalized layers beyond page and Modal, deep links, view caching, virtual lists, a runtime UI diagnostics inspector or telemetry pipeline, or additional UI Backend adapters. View assets are Backend-specific by design; only Router, ViewModel, flow actions, and stable UI and Localization contracts are replaceable.
 
@@ -242,7 +250,7 @@ The reproducible commands are `dotnet test Tools/Weave.Headless.Tests/Weave.Head
 
 The UI boundary intentionally still excludes generalized layers, deep links, view caching, virtual lists, generalized diffing, additional Backends, and an Editor diagnostics inspector.
 
-`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 215 tests. Unity EditMode verification passes 239 tests in `Build/ui-view-full-editmode-results.xml`; full-project Unity PlayMode verification passes 30 tests in `Build/ui-view-full-playmode-results.xml`. The focused View Router Contract passes 5 tests, navigation PlayMode passes 8 tests, the focused Golden passes 1 test, and the Addressables player-content build succeeds. The representative desktop landscape rendering is nonblank and passes the declared visual tolerance against its baseline.
+`dotnet test Tools/Weave.Headless.Tests/Weave.Headless.Tests.csproj --configuration Release --no-restore -m:1` passes 226 tests. The unified Unity verification passes 259 EditMode tests in `Build/ci-editmode-results.xml` and 31 graphical PlayMode tests in `Build/ci-playmode-results.xml`. The focused View Router Contract passes 5 tests, navigation PlayMode passes 8 tests, the Golden passes in graphical mode, and the Addressables player-content build succeeds. The representative desktop landscape rendering is nonblank and passes the declared visual tolerance against its baseline.
 
 The replaceable UI Backend and Localization Adapter are exercised through real page and Modal navigation, cancellation, capability rejection, open-page text and layout replacement, scene changes, long RTL content, Gamepad and pointer input isolation, reduced motion, preference persistence, owner-thread dispatch, Backend replacement, and repeated navigation. The overview loop covers 128 visits with an 8 MiB retained-memory threshold; the Details and Modal loop covers 32 visits with a 12 MiB threshold. Both force managed collection and verify release of bindings, screen scopes, Unity objects, scenes, and the persistent Backend EventSystem. ViewModels remain pure C# and retain neither Unity objects nor mutable Domain Entities.
 
