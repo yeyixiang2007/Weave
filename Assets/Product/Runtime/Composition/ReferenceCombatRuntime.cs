@@ -176,6 +176,8 @@ namespace Weave.Product.Composition
     {
         private static readonly InputContextId GameplayContext = new InputContextId("gameplay");
         private static readonly InputActionId StrikeAction = new InputActionId("strike");
+        private static readonly SceneRoute ArenaRoute = new SceneRoute("ReferenceCombatArena");
+        private static readonly TimeSpan ArenaLoadTimeout = TimeSpan.FromSeconds(10);
 
         private readonly ReferenceCombatApplication _application;
         private readonly IMainThreadDispatcher _mainThreadDispatcher;
@@ -250,6 +252,16 @@ namespace Weave.Product.Composition
             _mainThreadDispatcher.VerifyAccess();
             cancellationToken.ThrowIfCancellationRequested();
             _isStarted = true;
+            var arenaEntry = await _sceneFlow.EnterAsync(
+                ArenaRoute,
+                ArenaLoadTimeout,
+                cancellationToken);
+            if (!arenaEntry.IsSuccess)
+            {
+                _isStarted = false;
+                throw new InvalidOperationException(arenaEntry.Error.Message);
+            }
+
             _inputFrameSystem = new ReferenceCombatInputFrameSystem(_application, _mainThreadDispatcher);
             _overviewCommands.Bind(_inputFrameSystem);
             var inputAdapter = CreateInputAdapter(_inputFrameSystem);
@@ -365,7 +377,7 @@ namespace Weave.Product.Composition
             }
             _flow.GameplayInputBlockedChanged -= HandleGameplayInputBlocked;
             _inputCommands = null;
-            _sceneFlow.Dispose();
+            _sceneFlow.Exit();
             _inputSystem.Shutdown();
             if (_playerLoop != null)
             {

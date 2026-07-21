@@ -8,5 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Product/Scenes/Bootstrap.unity
     guid: 2b9b1b15442b41b599de82ebac465acc
+  - enabled: 1
+    path: Assets/Product/Scenes/ReferenceCombatArena.unity
+    guid: 9ce913a4f626aeb4380a75e28267c419
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 9f4d4c5fb61a8964586f9df0df67bfcd, type: 2}

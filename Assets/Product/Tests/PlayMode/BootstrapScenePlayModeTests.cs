@@ -13,6 +13,7 @@ using Weave.Unity.Adapter;
 using Weave.Unity.Bootstrap;
 using Weave.Modules;
 using Weave.Unity.Input;
+using Weave.Unity.SceneFlow;
 
 namespace Weave.Product.Tests
 {
@@ -28,6 +29,12 @@ namespace Weave.Product.Tests
 
             var scope = FindSingle<RootLifetimeScope>();
             Assert.That(scope.StartupState, Is.Not.Null);
+            for (var frame = 0;
+                 frame < 120 && scope.StartupState!.Status == BootstrapStartupStatus.Starting;
+                 frame++)
+            {
+                yield return null;
+            }
             Assert.That(scope.StartupState!.Status, Is.EqualTo(BootstrapStartupStatus.Running));
             Assert.That(FindSingle<UnityUnscaledTimeDriver>(), Is.Not.Null);
             Assert.That(FindSingle<InputSystemActionAdapter>(), Is.Not.Null);
@@ -37,6 +44,24 @@ namespace Weave.Product.Tests
             var profile = scope.Container.Resolve<ModuleProfile>();
             Assert.That(profile.Modules.Count, Is.EqualTo(1));
             Assert.That(profile.Modules[0].ImplementationType, Is.EqualTo(typeof(ReferenceCombatRuntimeModule)));
+            var arena = SceneManager.GetSceneByName("ReferenceCombatArena");
+            Assert.That(arena.IsValid(), Is.True);
+            Assert.That(arena.isLoaded, Is.True);
+            var arenaEntry = FindSingle<ReferenceCombatArenaEntryPoint>();
+            Assert.That(arenaEntry.IsScopeActive, Is.True);
+            Assert.That(arenaEntry.ScopeActivationCount, Is.EqualTo(1));
+            var runtime = (ReferenceCombatRuntimeCoordinator)scope.Container.Resolve<IBootstrapRuntime>();
+
+            runtime.StopRuntime();
+
+            Assert.That(arenaEntry.IsScopeActive, Is.False);
+            Assert.That(arenaEntry.ScopeReleaseCount, Is.EqualTo(1));
+            for (var frame = 0; frame < 120 && SceneManager.GetSceneByName("ReferenceCombatArena").isLoaded; frame++)
+            {
+                yield return null;
+            }
+            Assert.That(SceneManager.GetSceneByName("ReferenceCombatArena").isLoaded, Is.False);
+            Assert.That(scope.Container.Resolve<SceneFlowCoordinator>().ActiveRoute, Is.Null);
 
             Object.Destroy(scope.gameObject);
             yield return null;

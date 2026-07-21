@@ -237,8 +237,13 @@ namespace Weave.Product.Tests
             Assert.That(loading, Is.Not.Null);
             yield return loading;
             yield return WaitUntil(
-                () => FindSceneObjects<RootLifetimeScope>().Length == 1,
-                () => "Bootstrap scope did not become available.");
+                () =>
+                {
+                    var scopes = FindSceneObjects<RootLifetimeScope>();
+                    return scopes.Length == 1
+                        && scopes[0].StartupState?.Status == BootstrapStartupStatus.Running;
+                },
+                () => "Bootstrap runtime did not become ready.");
         }
 
         private static IEnumerator Await(Task task, string timeoutMessage)

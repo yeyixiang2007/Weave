@@ -250,14 +250,19 @@ namespace Weave.Product.Tests
         }
 
         [Test]
-        public void BuildUsesSingleValidatedBootstrapScene()
+        public void BuildDeclaresBootstrapEntryAndCombatArena()
         {
-            const string scenePath = "Assets/Product/Scenes/Bootstrap.unity";
+            const string bootstrapPath = "Assets/Product/Scenes/Bootstrap.unity";
+            const string arenaPath = "Assets/Product/Scenes/ReferenceCombatArena.unity";
             var enabledScenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).ToArray();
 
-            Assert.That(enabledScenes.Select(scene => scene.path), Is.EqualTo(new[] { scenePath }));
+            Assert.That(enabledScenes.Select(scene => scene.path), Is.EqualTo(new[]
+            {
+                bootstrapPath,
+                arenaPath
+            }));
 
-            var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+            var scene = EditorSceneManager.OpenScene(bootstrapPath, OpenSceneMode.Additive);
             try
             {
                 var scopes = scene.GetRootGameObjects()
@@ -279,6 +284,18 @@ namespace Weave.Product.Tests
             finally
             {
                 EditorSceneManager.CloseScene(scene, true);
+            }
+
+            var arena = EditorSceneManager.OpenScene(arenaPath, OpenSceneMode.Additive);
+            try
+            {
+                var roots = arena.GetRootGameObjects();
+                Assert.That(FindComponents<RootLifetimeScope>(roots), Is.Empty);
+                Assert.That(FindComponents<ReferenceCombatArenaEntryPoint>(roots), Has.Length.EqualTo(1));
+            }
+            finally
+            {
+                EditorSceneManager.CloseScene(arena, true);
             }
         }
 

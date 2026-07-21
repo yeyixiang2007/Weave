@@ -23,6 +23,7 @@
     "Weave.Unity.Bootstrap",
     "Weave.Unity.InputSystem",
     "Weave.Unity.Presentation",
+    "Weave.Unity.SceneFlow",
     "Weave.Unity.UI"
   ],
   "includePlatforms": [],
