@@ -18,8 +18,50 @@ namespace Weave.Editor.Workbench
         internal static IReadOnlyList<IWorkbenchProject> Projects => Registry.Projects;
     }
 
-    public sealed class ContentWorkbenchWindow : EditorWindow
+    public static class ContentProjectCommands
     {
+        public static bool TryCreate()
+        {
+            var root = EditorUtility.OpenFolderPanel("Create Content Project", Application.dataPath, string.Empty);
+            if (string.IsNullOrWhiteSpace(root)) return false;
+            var id = System.IO.Path.GetFileName(root).Trim().ToLowerInvariant().Replace(' ', '-');
+            try
+            {
+                var project = new ContentProjectScaffolder().Create(root, id, id + ".data.1", id + ".schema.1");
+                EditorUtility.RevealInFinder(project);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog("Create Content Project", exception.Message, "OK");
+                return false;
+            }
+        }
+
+        public static bool TryOpen()
+        {
+            var path = EditorUtility.OpenFilePanel("Open Content Project", Application.dataPath, "json");
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            try
+            {
+                var project = new ContentProjectLoader().Load(path);
+                var output = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, "Build");
+                ContentWorkbenchProjects.Register(new ContentProjectWorkbench(project, output));
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                EditorUtility.DisplayDialog("Open Content Project", exception.Message, "OK");
+                return false;
+            }
+        }
+    }
+
+    public sealed class ContentCommandPanelTab : ICommandPanelTab
+    {
+        public const string TabId = "content";
         private int _projectIndex;
         private int _profileIndex;
         private Vector2 _sourcesScroll;
@@ -28,54 +70,17 @@ namespace Weave.Editor.Workbench
         private WorkbenchReport? _report;
         private string? _selectedSource;
 
-        [MenuItem("Tools/Weave/New Content Project")]
-        public static void CreateContentProject()
-        {
-            var root = EditorUtility.OpenFolderPanel("Create Content Project", Application.dataPath, string.Empty);
-            if (string.IsNullOrWhiteSpace(root)) return;
-            var id = System.IO.Path.GetFileName(root).Trim().ToLowerInvariant().Replace(' ', '-');
-            try
-            {
-                var project = new ContentProjectScaffolder().Create(root, id, id + ".data.1", id + ".schema.1");
-                EditorUtility.RevealInFinder(project);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-                EditorUtility.DisplayDialog("Create Content Project", exception.Message, "OK");
-            }
-        }
+        public string Id => TabId;
+        public string DisplayName => "Content";
 
-        [MenuItem("Tools/Weave/Content Workbench")]
-        public static void Open()
+        public void Draw(CommandPanelContext context)
         {
-            var window = GetWindow<ContentWorkbenchWindow>();
-            window.titleContent = new GUIContent("Content Workbench");
-            window.minSize = new Vector2(920f, 560f);
-            window.Show();
-        }
-
-        [MenuItem("Tools/Weave/Open Content Project")]
-        public static void OpenContentProject()
-        {
-            var path = EditorUtility.OpenFilePanel("Open Content Project", Application.dataPath, "json");
-            if (string.IsNullOrWhiteSpace(path)) return;
-            try
+            using (new EditorGUILayout.HorizontalScope())
             {
-                var project = new ContentProjectLoader().Load(path);
-                var output = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, "Build");
-                ContentWorkbenchProjects.Register(new ContentProjectWorkbench(project, output));
-                Open();
+                if (GUILayout.Button("New Content Project")) { if (ContentProjectCommands.TryCreate()) context.Notify("Content project created"); }
+                if (GUILayout.Button("Open Content Project")) { if (ContentProjectCommands.TryOpen()) context.Notify("Content project opened"); }
+                GUILayout.FlexibleSpace();
             }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-                EditorUtility.DisplayDialog("Open Content Project", exception.Message, "OK");
-            }
-        }
-
-        private void OnGUI()
-        {
             var projects = ContentWorkbenchProjects.Projects;
             if (projects.Count == 0)
             {
@@ -86,18 +91,18 @@ namespace Weave.Editor.Workbench
             _projectIndex = Mathf.Clamp(_projectIndex, 0, projects.Count - 1);
             var project = projects[_projectIndex];
             _profileIndex = Mathf.Clamp(_profileIndex, 0, project.ProfileIds.Count - 1);
-            DrawToolbar(project, projects);
+            DrawToolbar(project, projects, context);
             if (_report == null)
             {
                 EditorGUILayout.HelpBox("Validate the selected project to produce a content report.", MessageType.None);
                 return;
             }
 
-            DrawBody(_report);
+            DrawBody(_report, context.Width);
             DrawStatus(_report);
         }
 
-        private void DrawToolbar(IWorkbenchProject project, IReadOnlyList<IWorkbenchProject> projects)
+        private void DrawToolbar(IWorkbenchProject project, IReadOnlyList<IWorkbenchProject> projects, CommandPanelContext context)
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
@@ -109,17 +114,16 @@ namespace Weave.Editor.Workbench
                 for (var index = 0; index < profiles.Length; index++) profiles[index] = project.ProfileIds[index];
                 _profileIndex = EditorGUILayout.Popup(_profileIndex, profiles, EditorStyles.toolbarPopup, GUILayout.Width(130f));
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("Validate", EditorStyles.toolbarButton)) Run(project, WorkbenchCommandKind.Validate);
+                if (GUILayout.Button("Validate", EditorStyles.toolbarButton)) Run(project, WorkbenchCommandKind.Validate, context);
                 using (new EditorGUI.DisabledScope(_report != null && !_report.CanPreview))
-                    if (GUILayout.Button("Build Preview", EditorStyles.toolbarButton)) Run(project, WorkbenchCommandKind.PreviewBuild);
+                    if (GUILayout.Button("Build Preview", EditorStyles.toolbarButton)) Run(project, WorkbenchCommandKind.PreviewBuild, context);
                 using (new EditorGUI.DisabledScope(_report == null || !_report.CanPublish))
-                    if (GUILayout.Button("Publish", EditorStyles.toolbarButton)) Run(project, WorkbenchCommandKind.Publish);
+                    if (GUILayout.Button("Publish", EditorStyles.toolbarButton)) Run(project, WorkbenchCommandKind.Publish, context);
             }
         }
 
-        private void DrawBody(WorkbenchReport report)
+        private void DrawBody(WorkbenchReport report, float width)
         {
-            var width = position.width;
             using (new EditorGUILayout.HorizontalScope())
             {
                 using (new EditorGUILayout.VerticalScope(GUILayout.Width(width * .27f))) DrawSources(report);
@@ -179,10 +183,10 @@ namespace Weave.Editor.Workbench
             EditorGUILayout.HelpBox("Errors: " + errors + "   Warnings: " + warnings + "   Artifacts: " + report.ArtifactState, errors == 0 ? MessageType.Info : MessageType.Error);
         }
 
-        private void Run(IWorkbenchProject project, WorkbenchCommandKind command)
+        private void Run(IWorkbenchProject project, WorkbenchCommandKind command, CommandPanelContext context)
         {
             try { _report = project.Run(project.CreateContext(project.ProfileIds[_profileIndex]), command); }
-            catch (Exception exception) { Debug.LogException(exception); ShowNotification(new GUIContent("Content command failed")); }
+            catch (Exception exception) { Debug.LogException(exception); context.Notify("Content command failed"); }
         }
     }
 }

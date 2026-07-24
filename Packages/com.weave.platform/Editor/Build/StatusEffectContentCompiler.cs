@@ -98,7 +98,7 @@ namespace Weave.Editor.Build
             foreach (var node in graph.Nodes)
             {
                 if (node.Values.TryGetValue("TargetFanout", out var fanout) && (!int.TryParse(fanout, NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count < 1 || count > 64)) Add(diagnostics, "status.graph.target_fanout", row, node.Id, "Target fanout must be an integer from 1 through 64.", "Reduce the target selector fanout.");
-                if (node.Values.TryGetValue("RecursionBudget", out var recursion) && (!int.TryParse(recursion, NumberStyles.None, CultureInfo.InvariantCulture, out var depth) || depth < 1 || depth > 16)) Add(diagnostics, "status.graph.recursion_budget", row, node.Id, "Recursion budget must be an integer from 1 through 16.", "Keep recursive status actions within the runtime depth budget.");
+                if (node.Values.ContainsKey("RecursionBudget")) Add(diagnostics, "status.graph.recursion_budget.unsupported", row, node.Id, "Effect graphs cannot override the transaction recursion budget.", "Remove RecursionBudget and configure the shared StatusEffectSystem budget in product composition.");
                 if (node.Values.TryGetValue("OperationId", out var operation) && !operations.Contains(new ContentId(operation))) Add(diagnostics, "status.operation.unregistered", row, node.Id, "EffectGraph calls an unregistered operation.", "Register the operation in the content project before compiling.");
             }
         }

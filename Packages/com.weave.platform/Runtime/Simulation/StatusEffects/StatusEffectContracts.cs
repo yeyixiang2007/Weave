@@ -8,6 +8,17 @@ using Weave.GameData;
 
 namespace Weave.Simulation.StatusEffects
 {
+    public readonly struct StatusEffectContext
+    {
+        public StatusEffectContext(long tick)
+        {
+            if (tick < 0) throw new ArgumentOutOfRangeException(nameof(tick));
+            Tick = tick;
+        }
+
+        public long Tick { get; }
+    }
+
     public enum StatusLifetimeKind { Permanent, FixedTicks, UntilSignal, Charges }
 
     public enum StatusStackingPolicy { Refresh, AddStacks, Replace, Independent, UniquePerSource, Reject }
@@ -139,12 +150,43 @@ namespace Weave.Simulation.StatusEffects
     public readonly struct StatusOperationRequest
     {
         public StatusOperationRequest(ContentId operationId, EntityId source, EntityId target, StatusInstanceId instanceId, int argument)
-        { OperationId = operationId; Source = source; Target = target; InstanceId = instanceId; Argument = argument; }
+            : this(operationId, source, target, instanceId, argument, null, 0) { }
+        public StatusOperationRequest(ContentId operationId, EntityId source, EntityId target, StatusInstanceId instanceId, int argument, ContentId? statusDefinitionId, int statusStacks)
+        { OperationId = operationId; Source = source; Target = target; InstanceId = instanceId; Argument = argument; StatusDefinitionId = statusDefinitionId; StatusStacks = statusStacks; }
         public ContentId OperationId { get; }
         public EntityId Source { get; }
         public EntityId Target { get; }
         public StatusInstanceId InstanceId { get; }
         public int Argument { get; }
+        public ContentId? StatusDefinitionId { get; }
+        public int StatusStacks { get; }
+    }
+
+    public enum StatusEffectIntentKind { InvokeOperation, PublishSignal }
+
+    /// <summary>One deferred, deterministic consequence of a successful status transaction.</summary>
+    public readonly struct StatusEffectIntent
+    {
+        private StatusEffectIntent(StatusEffectIntentKind kind, StatusOperationRequest operation, StatusSignal signal, ContentId? statusDefinitionId, EntityId statusOwner, int statusStacks)
+        {
+            Kind = kind;
+            Operation = operation;
+            Signal = signal;
+            StatusDefinitionId = statusDefinitionId;
+            StatusOwner = statusOwner;
+            StatusStacks = statusStacks;
+        }
+
+        public StatusEffectIntentKind Kind { get; }
+        public StatusOperationRequest Operation { get; }
+        public StatusSignal Signal { get; }
+        public ContentId? StatusDefinitionId { get; }
+        public EntityId StatusOwner { get; }
+        public int StatusStacks { get; }
+        public static StatusEffectIntent InvokeOperation(in StatusOperationRequest operation) =>
+            new StatusEffectIntent(StatusEffectIntentKind.InvokeOperation, operation, default(StatusSignal), null, default(EntityId), 0);
+        public static StatusEffectIntent PublishSignal(in StatusSignal signal, StatusEffectInstance? subject) =>
+            new StatusEffectIntent(StatusEffectIntentKind.PublishSignal, default(StatusOperationRequest), signal, subject == null ? (ContentId?)null : subject.DefinitionId, subject == null ? default(EntityId) : subject.Owner, subject == null ? 0 : subject.Stacks);
     }
 
     public interface IStatusEffectRuntime
@@ -152,7 +194,10 @@ namespace Weave.Simulation.StatusEffects
         StatusEffectState StatusEffects { get; }
         StatusEffectDefinition ResolveStatus(ContentId definitionId);
         bool Exists(EntityId entity);
-        void Execute(in StatusOperationRequest request);
-        void Emit(in StatusSignal signal);
+        /// <summary>
+        /// Atomically replaces status state and applies the ordered intents. Returning false leaves
+        /// both authoritative status state and product state unchanged.
+        /// </summary>
+        bool Commit(StatusEffectState nextState, IReadOnlyList<StatusEffectIntent> intents, out string rejectionReason);
     }
 }

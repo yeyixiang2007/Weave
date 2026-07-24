@@ -1,179 +1,103 @@
 # Status Effects
 
-`Weave.Simulation.StatusEffects` is the deterministic status-effect subsystem for
-the simulation layer. It owns status instances, stacking, timed processing,
-trigger dispatch, modifier collection, validation, and snapshot restoration.
-Game-specific work (content lookup, entity validity, side effects, and event
-publication) stays in the host runtime.
+`Weave.Simulation.StatusEffects` is a deterministic status lifecycle and rule
+dispatcher. It owns status instances, stacking, timing, trigger ordering,
+modifier projection, snapshots, and transaction budgets. It does not define
+damage, healing, shields, cards, movement, or any other product outcome.
 
-## Architecture
+## Execution Model
+
+Every `Apply`, `Advance`, and external `Dispatch` creates one transaction.
+The engine copies the authoritative `StatusEffectState`, evaluates all work in
+that copy, and accumulates ordered `StatusEffectIntent` values. The transaction
+shares one operation, signal, and depth budget across every nested action.
 
 ```mermaid
 flowchart LR
-    Definition["StatusEffectDefinition<br/>(immutable content)"] --> System["StatusEffectSystem"]
-    System --> State["StatusEffectState"]
-    State --> Instance["StatusEffectInstance"]
-    State --> Snapshot["StatusEffectSnapshot"]
-    System <--> Runtime["IStatusEffectRuntime"]
-    Runtime <--> Simulation["Game simulation"]
-    Runtime --> Definitions["Definitions and entities"]
-    Runtime --> Effects["Operations and signals"]
+    Input["Apply / Advance / Signal"] --> Tx["Status transaction"]
+    Tx --> State["Working status state"]
+    Tx --> Queue["Stable signal queue"]
+    Queue --> Intents["Deferred intents"]
+    Intents --> Commit["Host atomic commit"]
+    Tx --> Reject["Reject without visible effects"]
 ```
 
-The module is split into three source files:
+The engine calls `IStatusEffectRuntime.Commit` only after evaluation succeeds.
+The host must atomically replace status state and interpret every Intent. A
+commit rejection must leave authoritative status state and product state
+unchanged. This makes gameplay operations and lifecycle signals part of the
+same decision as the status mutation.
+
+`Evaluate`, `EvaluateAdvance`, and the signal evaluation overload expose the
+uncommitted next state and ordered intents for a larger transaction owner.
+They accept the minimal `StatusEffectContext` when the caller does not own a
+`SimulationContext`. The compatibility `Apply`, `Advance`, and `Dispatch`
+methods retain the original evaluate-and-commit behavior.
+
+## Contracts
 
 | Component | Responsibility |
 | --- | --- |
-| `StatusEffectContracts.cs` | Definitions, identifiers, signals, actions, modifiers, requests, and `IStatusEffectRuntime`. |
-| `StatusEffectSystem.cs` | Mutable state, application and advancement logic, trigger dispatch, modifier collection, execution budget, and snapshots. |
-| `StatusEffectValidation.cs` | Operation executor registry and static definition validation. |
+| `StatusEffectContracts.cs` | immutable definitions, signals, actions, modifiers, intents, and host protocol |
+| `StatusEffectSystem.cs` | transaction execution, state snapshots, stable ordering, timing, and budgets |
+| `StatusEffectValidation.cs` | operation registration and content validation |
 
-The host implements `IStatusEffectRuntime` to resolve `ContentId` values, test
-whether an entity exists, execute game-specific operations, and publish signals.
-The module therefore does not depend on Unity objects or combat-specific code.
+Definitions are immutable. `StatusEffectState` is the only mutable status
+state. Products implement `IStatusEffectRuntime` to resolve definitions,
+validate entities, and atomically apply the next state with its intents.
 
-## Design
+## Ordering And Safety
 
-### Content and state
+Instances sort by owner and instance ID. Triggers sort by priority and a stable
+key derived from their action keys. Actions sort by `StableKey`. The signal
+queue retains this deterministic production order. Operations, signals, and
+nested status applications all consume the root transaction budget.
 
-`StatusEffectDefinition` is immutable content: it describes lifetime,
-interval, stacking policy, modifiers, and signal-triggered actions.
-`StatusEffectState` holds the mutable `StatusEffectInstance` list. Instances
-carry a monotonically increasing `StatusInstanceId`, source and owner entities,
-stack count, and timing data.
+`InvokeOperation` produces an intent; it never calls product code while the
+transaction is still evaluating. `EmitSignal` queues one signal and produces
+one committed publication. Failed validation, budget exhaustion, rejected
+stacking, or a rejected host commit produces a `StatusProcessResult` and no
+partial state or product outcome.
 
-Use `StatusEffectState.Copy` / `Restore` for an in-memory checkpoint, or
-restore persisted `StatusEffectSnapshot` values through
-`StatusEffectState.Restore(IEnumerable<StatusEffectSnapshot>)`.
+## Product Boundary
 
-### Signals and actions
+The reusable surface is deliberately small:
 
-Applying a status emits `Applied`; refreshing an existing status emits
-`Refreshed`. `Advance` emits `Interval` for due intervals and `Expired` before
-removing an expired instance. A trigger can apply another status, remove its
-own instance, emit a custom signal, or invoke a host operation.
+- application, refresh, stacking, replacement, and removal
+- fixed-tick expiry and interval processing
+- lifecycle and custom signals
+- read-only modifier projection
+- deterministic snapshots and restore
 
-`Dispatch` emits every processed signal to `IStatusEffectRuntime.Emit`, then
-evaluates triggers of statuses owned by the signal target. Triggers run in
-ascending `Priority` order. Custom signals match both `StatusSignalKind.Custom`
-and their `ContentId`.
-
-### Determinism and safety
-
-- Instances are processed by owner entity, then instance ID.
-- Collected modifiers are ordered by `Stage`, `Priority`, then ordinal
-  `StableKey`; their values are multiplied by the instance stack count.
-- A root `Apply` is transactional: a failed nested status application restores
-  the full initial `StatusEffectState`.
-- `StatusEffectSystem` bounds each dispatch with operation, signal, and nesting
-  limits (defaults: 256, 256, and 16). Exhaustion returns a failed
-  `StatusProcessResult` instead of continuing an unbounded chain.
-- `StableKey` is mandatory for modifiers, actions, and application requests so
-  ordering and authored content remain identifiable.
-
-### Stacking and lifetime
-
-For matching status definition and owner, `UniquePerSource` also includes the
-source in the match. `Independent` always creates a new instance. `Replace`
-removes matches before adding one; `Reject` returns a rejected result;
-`Refresh`, `AddStacks`, and `UniquePerSource` refresh timing, with the latter
-two increasing stacks up to `MaximumStacks`.
-
-`FixedTicks` is the lifetime automatically expired by `Advance`. `Permanent`,
-`UntilSignal`, and `Charges` are represented in the content model, but the
-current system does not add automatic expiry or charge consumption for them.
-Model their removal explicitly through triggers or host behavior until those
-lifecycle rules are added.
+Tags, dispel behavior, immunity, charges, condition lifetimes, and combat
+formulas are not generic runtime behavior until real products establish shared
+semantics. Keep them in a RuleSet or add a narrowly specified extension after
+that evidence exists.
 
 ## Usage
 
-### 1. Define and validate content
+The host owns the authoritative product state and commits both it and status
+state together:
 
 ```csharp
-var burn = new ContentId("status.burn");
-var dealDamage = new ContentId("combat.deal_damage");
-
-var definition = new StatusEffectDefinition(
-    burn,
-    StatusLifetimeKind.FixedTicks,
-    durationTicks: 3,
-    intervalTicks: 1,
-    stacking: StatusStackingPolicy.AddStacks,
-    maximumStacks: 2,
-    modifiers: Array.Empty<StatusModifier>(),
-    triggers: new[]
-    {
-        new StatusTriggerDefinition(
-            StatusSignalKind.Interval,
-            customSignalId: null,
-            priority: 0,
-            actions: new[]
-            {
-                new StatusActionDefinition(
-                    StatusActionKind.InvokeOperation,
-                    dealDamage,
-                    argument: 7,
-                    stableKey: "burn.damage")
-            })
-    });
-
-var operations = new StatusOperationRegistry();
-operations.Register(new DealDamageStatusOperation(dealDamage));
-var errors = StatusEffectDefinitionValidator.Validate(definition, operations);
-if (errors.Count != 0) throw new InvalidOperationException(string.Join(", ", errors));
-```
-
-`DealDamageStatusOperation` implements `IStatusOperationExecutor`; its
-`OperationId` must equal `dealDamage`. Validate all definitions during content
-loading, before beginning a simulation.
-
-### 2. Adapt the simulation host
-
-```csharp
-sealed class CombatStatusRuntime : IStatusEffectRuntime
+var result = system.Apply(request, runtime, context);
+if (!result.Succeeded)
 {
-    public StatusEffectState StatusEffects { get; } = new StatusEffectState();
-
-    public StatusEffectDefinition ResolveStatus(ContentId id) => definitions[id];
-    public bool Exists(EntityId entity) => combatants.ContainsKey(entity);
-    public void Execute(in StatusOperationRequest request) => operations.Execute(request);
-    public void Emit(in StatusSignal signal) => eventLog.Add(signal);
+    diagnostics.Record(result.Reason);
 }
 ```
 
-The dictionaries and event log above belong to the application. Keep their
-behavior deterministic because status execution calls them during simulation.
+`Commit(nextState, intents, out reason)` should first apply all intents to a
+product-state draft, then replace authoritative state only when the full batch
+succeeds. Do not execute individual intents directly against committed state.
 
-### 3. Apply and advance
+Gameplay code should use `StatusEffectGameplayBridge`, which calls `Evaluate`
+against the gameplay draft, dispatches intents through the gameplay operation
+registry, and leaves the final commit to `GameplayKernel`.
 
-```csharp
-var system = new StatusEffectSystem();
+## Verification
 
-var applied = system.Apply(
-    new StatusApplyRequest(burn, attacker, target, "ability.fireball.burn"),
-    runtime,
-    context);
-if (!applied.Succeeded) HandleRejectedStatus(applied.Reason);
-
-// Call once for each simulation tick after context.Tick has been updated.
-var advanced = system.Advance(runtime, context);
-if (!advanced.Succeeded) HandleRejectedStatus(advanced.Reason);
-```
-
-Call `CollectModifiers(statId, owner, runtime)` while deriving a stat value.
-It returns sorted modifiers only; the owning stat system applies their
-operations (`SetBase`, `AddFlat`, `AddPercent`, and so on).
-
-To inject a domain event, create a `StatusSignal` and call `Dispatch`:
-
-```csharp
-system.Dispatch(
-    new StatusSignal(StatusSignalKind.Custom, new ContentId("combat.hit"),
-        attacker, target, sequence),
-    runtime,
-    context);
-```
-
-Always inspect `StatusProcessResult.Succeeded`. `Reason` identifies expected
-rejections such as an invalid owner, rejected stacking, exhausted depth, or an
-exhausted signal/operation budget.
+Tests cover stacking and timing, stable modifier ordering, nested application,
+root-budget exhaustion, single signal publication, commit rejection rollback,
+and content validation. Add a regression test whenever a new action, lifecycle
+rule, or host adapter changes observable order.

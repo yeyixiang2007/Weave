@@ -428,8 +428,7 @@ MonoBehaviour:
   settings:
     filters:
     - assemblyNames: []
-      groupNames:
-      - Weave.Product.Tests.ReferenceCombatNavigationPlayModeTests.CaptureAcceptanceViewsFromRunningProduct
+      groupNames: []
       categoryNames: []
       testNames: []
       synchronousOnly: 0

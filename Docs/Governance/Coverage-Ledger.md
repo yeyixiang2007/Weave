@@ -2,9 +2,9 @@
 
 ## Scope
 
-The verified runtime provides a pure C# reference combat path and ViewModel binding, plus a Unity host with a validated Bootstrap entry and a real additive Reference Combat Arena, VContainer composition, centralized frame execution, persisted keyboard and gamepad Input System overrides, cancellable additive SceneFlow, semantic presentation cues, and a real UGUI and TMP page flow. A committed StrikeResolved event drives a StrikeImpact cue through replaceable pure C# Audio and VFX contracts into Addressables-backed AudioSource and ParticleSystem adapters. The UI Router owns page and Modal stacks across Overview, Combatant Details, and Strike Confirmation while the UGUI Backend remains replaceable. Localization Adapter replacement, durable accessibility preferences, owner-thread accessibility dispatch, and validated recoverable Reference Combat checkpoints are part of the verified runtime contract.
+The verified runtime provides platform contracts for Unity bootstrap, centralized frame execution, persisted input overrides, additive SceneFlow, semantic presentation cues, UGUI and TMP routing, localization, accessibility, persistence, resources, and deterministic simulation. Products compose those contracts with their own rules, state, scenes, and content.
 
-Networking and a general-purpose Simulation framework remain outside this delivery. Persistence, resource contracts, settings layering, local integrity checks, and replaceable resource backends are covered below. Unity Addressables wiring remains behind the resource adapter contract. Status effects remain owned by the reference combat product. The independent Beacon RuleSet proves RuleSet extension without becoming another status-effect consumer.
+Networking remains outside this delivery. Persistence, resource contracts, settings layering, local integrity checks, and replaceable resource backends are covered below. Unity Addressables wiring remains behind the resource adapter contract. Status effects provide shared transactional lifecycle scheduling; products own their semantics.
 
 ## Change Evidence
 
@@ -19,10 +19,7 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | `67b69bb` | Immutable definitions and execution-time GameData version gate | `GameDataVerificationTests` |
 | `aa70059` | Fixed-tick Simulation, snapshots, state hash, debt, synchronization, and replay | `SimulationReplayVerificationTests` |
 | `3def377` | Explicit MessagePack AOT formatter and Unity runtime dependencies | `SimulationReplayVerificationTests.ReplayUsesRegisteredAotFormatterWithoutDynamicFallback` |
-| `2cf6f84` | Reference combat status effects, Headless runner, replay fixtures, and extension RuleSet | `ReferenceCombatVerificationTests` |
-| `ae6e413` | Captured aggregate state rejects background mutation | `ReferenceCombatVerificationTests.CapturedCombatantRejectsBackgroundMutation` |
 | `896a9e2` | Application programming failures remain exceptions | `ApplicationVerificationTests.UnexpectedCommandHandlerFailureRemainsAnException` |
-| `7913141` | Failing Seeds are minimized and persisted by the Headless TestKit | `ReferenceCombatVerificationTests.SeedExplorerMinimizesAndSavesFailureFixture` |
 | `3a6538e` | Immutable GameData loading, manifest compatibility, and explicit AOT definition codec | `ContentPipelineTests.BinaryCodecIsDeterministicAndRoundTripsStructuredAndGraphDefinitions` |
 | `98fc249` | UTF-8 CSV validation, dedicated graph compilation, references, ranges, probabilities, cycles, and wire-key compatibility | `ContentCompilerTests`; `ContentPipelineTests` |
 | `ac7e79e` | Deterministic artifacts, manifest hashes, path safety, and recoverable atomic publishing | `ContentPipelineTests` |
@@ -31,50 +28,29 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | `7e5afdc` | File authoring fixtures, graph artifact determinism, and Unity binding artifact/hash stability after asset moves | `ContentPipelineTests`; `UnityAssetBindingTests` |
 | `1d4e2f7` | Graph source metadata uniqueness and UTF-8 BOM handling | `ContentPipelineTests.GraphSourceAcceptsUtfEightBomAndRejectsRepeatedMetadata` |
 | `56d07a0` | Physical filesystem interruption restores the previous release | `ContentPipelineTests.PhysicalPublishFailureRestoresPreviousRelease` |
-| `fae743d`, `f8d048e` | Failed Application transactions roll back state, replay, receipts and random streams; background results merge by stable domain key | Application, Simulation and Reference Combat regression tests |
+| `fae743d`, `f8d048e` | Failed Application transactions roll back state, replay, receipts and random streams; background results merge by stable domain key | Application and Simulation regression tests |
 | `042157a` | Bootstrap enters a real additive Combat Arena and SceneScope releases before scene unload | Bootstrap EditMode and PlayMode lifecycle tests |
-| `12e9647` | Reference Combat checkpoints validate immutable DTOs, restore before UI startup, serialize writes and recover the last valid file | Product persistence tests and full PlayMode runtime |
 | `3d9fba7` | Keyboard and gamepad overrides persist through Device settings; shutdown cannot deadlock on a pending checkpoint | Product input binding and persistence shutdown tests |
 | Persistence and resource security contracts | Recoverable local saves, resource provider contracts, layered settings, and content integrity checks | Headless contract suite, Product checkpoint tests and AOT save golden fixture |
 | `f2d74bd` | Pinned Input System and VContainer package resolution | Unity package lock with the VContainer commit hash |
 | `bff401a` | Centralized frame loop, owner-thread dispatcher, and input command mapping | `WeavePlayerLoopTests`; `InputCommandAdapterTests` |
-| `8f48068` | Committed typed events map to semantic cues without affecting authority | `ReferenceCombatPresentationTests`; `PresentationFrameSystemTests` |
+| `8f48068` | Committed typed events map to semantic cues without affecting authority | `PresentationFrameSystemTests` |
 | `b651070`, `9e88dab` | Additive SceneFlow cancellation, replacement, scope cleanup, and Unity thread ownership | `SceneFlowLifecycleTests` |
 | `1aae7f0`, `37b1467` | Validated VContainer Root, unique Bootstrap Scene, safe rejection, and runtime component binding | `BootstrapCompositionTests`; `BootstrapScenePlayModeTests` |
 | `bfff7b2` | Input reaches rules, committed events, and presentation through the centralized runtime | `RuntimeChainTests.InputCommandBecomesCommittedEventAndPresentationCue` |
 | `64b3e87` | Sustained Tick Debt and dependency leakage are independently verified | `SimulationReplayVerificationTests`; `ArchitectureBoundaryTests` |
 | `e90da27` | UI contracts, capability validation, screen scope ownership, and replaceable routing | `UIRouterContractTests` |
-| `ed41bc9` | Reflection-free binding and pure C# reference combat overview ViewModel | `BindingContractTests`; `ReferenceCombatOverviewViewModelTests` |
 | `0b03f0f` | Replaceable Localization Adapter and accessibility policy contracts | `LocalizationAccessibilityContractTests` |
 | `1c5997d` | UI, Binding, and Localization contract verification | Unity EditMode contract suite |
-| `c26f7d1` | UGUI and TMP Backend with a real Bootstrap overview flow | `ReferenceCombatOverviewPagePlayModeTests` |
 | `66ad234` | RTL shaping, product fonts, durable preferences, and lifecycle and thread ownership fixes | Localization, accessibility, and page regression suites |
 | `e79f59c` | Rendered page, preference persistence, lifecycle, memory, and Golden verification | UI page PlayMode and Golden suites |
 | `94a8c66` | Early Backend capability rejection and missing-translation diagnostics | `MissingRequiredCapabilityRejectsBackendBeforeOpeningAnyScreen`; `MissingTranslationUsesDeclaredFallbackAndReportsDiagnostic` |
 | `4f0e767` | Live Gamepad navigation, open-page Localization Adapter replacement, and managed collection observation | `RealPageSupportsLongRtlTextGamepadFocusAndReducedMotion`; `ReplacingLocalizationAdapterRerendersOpenPageDirectionFontAndText`; `RepeatedPageVisitsReleaseUnityObjectsAndBoundResources` |
 | `37728a5` | Owned page and Modal stacks, route presence policy, lifecycle diagnostics, focus restoration, input blocking, cancellation cleanup, and Backend replacement release | `UIRouterContractTests` |
-| `35d54e0` | Immutable Combatant Details and Strike Confirmation ViewModels with pure C# flow actions | `ReferenceCombatFlowViewModelTests` |
-| `77467ac` | Real UGUI Overview to Details to confirmation flow with Gamepad Back, Submit, localization, RTL, Safe Area, and reduced motion | `ReferenceCombatNavigationPlayModeTests` |
 | `b98ea96` | Modal isolation rejects page stack mutation, restores focus after failed entry, and blocks pointer input while preserving the rendered page | `OpenModalRejectsPageStackMutationUntilModalCloses`; `FailedModalEnterRestoresPageFocus`; `ModalCancelBlocksPageInputAndRestoresTriggerFocus` |
 | `e5a6881` | Failed navigation restores focus only while the Router still owns the original entry and ignores late Enter completion after hard teardown | `CloseDuringDeferredModalEnterDoesNotRestoreReleasedPageFocus` |
-| `fbb12c4` | Typed property, list, command, scheduler, and screen-context binding drive incremental Reference Combat rows and commands without reflection | `BindingCoreContractTests`; `UIRouterContractTests`; full UI regression |
-| `c9434a8` | ContentId-backed Addressables Details and Confirmation views use owned handles, cancellable transitions, graceful close, stable focus, and product lifecycle release | `UIViewRouterContractTests`; `ReferenceCombatNavigationPlayModeTests`; full UI regression and Golden |
 | `b2995b1` | Stable StrikeImpact ContentIds load real audio and VFX assets through the official Addressables adapter, with reproducible catalog and player-content builds | Addressables content build; `AddressablesAssetProviderTests`; StrikeImpact PlayMode |
 | `c066794` | Bounded AudioSource and ParticleSystem adapters consume committed StrikeImpact cues with cancellation, policy skips, pooling, diagnostics, fault isolation, and deterministic disposal | `UnityAudioVfxBackendTests`; `RuntimeChainTests`; StrikeImpact PlayMode |
-| `6466967` | Real StrikeImpact page-flow verification covers Addressables playback, preference isolation, capacity pressure, backend cancellation and failure, long-loop collection, and runtime resource release | `ReferenceCombatStrikeImpactPlayModeTests`; `UnityAudioVfxBackendTests`; `RuntimeChainTests`; `PresentationFrameSystemTests` |
-
-## Fixed Demonstration
-
-| Dimension | Value |
-|---|---|
-| Release | `release.reference` |
-| RuleSet | `ruleset.reference-combat` |
-| GameData | `gamedata.reference-combat` |
-| Seed | `12648430` (`0xC0FFEE`) |
-| Command | `ce6bc185-0df3-4e22-b196-487920e28a90`, `strike.reference-combat` |
-| Golden replay | `Assets/Weave.ReferenceCombat/Tests/Fixtures/reference-combat-golden.msgpack` |
-| Archived replay | `Assets/Weave.ReferenceCombat/Tests/Fixtures/reference-combat-archived.msgpack` |
-| Saved failing seed | `Assets/Weave.ReferenceCombat/Tests/Fixtures/recursive-budget.seed` |
 
 ## Verification Baseline
 
@@ -115,7 +91,7 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | Scene lifecycle | Pass | `SceneFlowLifecycleTests` covers cancellation, timeout, late lease release, replacement and owner-thread rejection; `BootstrapScenePlayModeTests` proves real Arena activation, Scope release and scene unload |
 | Product persistence | Pass | Reference Combat DTO validation, hash-protected atomic files, recovery fallback, checkpoint restore and post-restore continuation |
 | Input rebinding | Pass | Stable action and binding identifiers preserve keyboard and gamepad overrides across map recreation; malformed settings fall back to defaults |
-| Presentation authority | Pass | `ReferenceCombatPresentationTests` proves cue failures do not roll back or replay committed rules |
+| Presentation authority | Pass | Presentation contract tests prove cue failures do not roll back or replay committed rules |
 | Binding lifecycle | Pass | `RepeatedBindingLifetimeLeavesNoObserversConnected`; idempotent unbind and disposal checks |
 | UI Router and Backend replacement | Pass | `ReplacingBackendClosesActiveScreenBeforeNewBackendUse`; `RouterReplacementPreservesBackendEventSystemAndFocus` |
 | Page and Modal navigation | Pass | Push, Pop, Replace, Reset, route presence, stacked Modal Back priority, lifecycle ordering, failed-entry recovery, and page mutation rejection while a Modal is open |
@@ -198,8 +174,8 @@ Networking and a general-purpose Simulation framework remain outside this delive
 | R-42 | Mitigated | Frame catch-up is capped and Tick Debt remains observable until recovered |
 | R-45 | Mitigated | Host, Aggregate, Entity, and Effect mutations enforce owner-thread writes; background data enters only at synchronization points |
 | Save and content tampering | Mitigated | Hash verification precedes decode; migration failures preserve source; invalid signatures are rejected | Persistence and settings security tests |
-| Resource lifetime drift | Mitigated | Idempotent release, caller-isolated shared-load cancellation, shared Lease reference counting, retained preload scopes, bounded provider cache, Audio/VFX capacity, pooled instance ownership, long-loop managed collection, and zero Addressables handles after runtime disposal are contract-tested | Headless resource contracts; Bootstrap lifecycle assertion; `UnityAudioVfxBackendTests`; `ReferenceCombatStrikeImpactPlayModeTests` |
-| Presentation policy and backend failure drift | Mitigated | Mute, VFX disable, reduced motion, capacity rejection, backend failure, and cancellation remain presentation-only diagnostics and cannot roll back a committed strike | `RuntimeChainTests`; `UnityAudioVfxBackendTests`; `ReferenceCombatStrikeImpactPlayModeTests` |
+| Resource lifetime drift | Mitigated | Idempotent release, caller-isolated shared-load cancellation, shared Lease reference counting, retained preload scopes, bounded provider cache, Audio/VFX capacity, pooled instance ownership, long-loop managed collection, and zero Addressables handles after runtime disposal are contract-tested | Headless resource contracts; Bootstrap lifecycle assertion; `UnityAudioVfxBackendTests` |
+| Presentation policy and backend failure drift | Mitigated | Mute, VFX disable, reduced motion, capacity rejection, backend failure, and cancellation remain presentation-only diagnostics and cannot roll back a committed result | `RuntimeChainTests`; `UnityAudioVfxBackendTests` |
 | UI Binding lifetime drift | Mitigated | Rebind, unbind, idempotent disposal, observer release, and GC collectibility are verified under navigation churn |
 | Backend compatibility late failure | Mitigated | Required capabilities are validated before any screen is opened; Backend replacement closes the active screen first |
 | Modal input escape | Mitigated | Page stack mutation is rejected while a Modal is open; pointer and Gamepad attacks cannot invoke the blocked page; focus returns after close or failed entry |

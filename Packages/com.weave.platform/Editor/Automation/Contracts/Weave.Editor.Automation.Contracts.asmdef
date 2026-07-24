@@ -1,0 +1,11 @@
+{
+  "name": "Weave.Editor.Automation.Contracts",
+  "rootNamespace": "Weave.Editor.Automation.Contracts",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Weave.Gameplay.Adapters",
+  "rootNamespace": "Weave.Gameplay.Adapters",
+  "references": [
+    "Weave.Contracts",
+    "Weave.GameData",
+    "Weave.Gameplay",
+    "Weave.Kernel",
+    "Weave.Simulation"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}

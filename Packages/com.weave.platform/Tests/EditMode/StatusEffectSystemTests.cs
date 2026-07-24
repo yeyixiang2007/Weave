@@ -125,6 +125,96 @@ namespace Weave.Tests.EditMode
             Assert.That(runtime.Signals, Does.Contain(StatusSignalKind.Expired));
         }
 
+        [Test]
+        public void CommitRejectionDoesNotLeakStateSignalsOrOperations()
+        {
+            var status = new ContentId("status.atomic");
+            var operation = new ContentId("operation.atomic");
+            var runtime = new TestRuntime(new Dictionary<ContentId, StatusEffectDefinition>
+            {
+                [status] = new StatusEffectDefinition(status, StatusLifetimeKind.Permanent, 0, 0, StatusStackingPolicy.UniquePerSource, 1,
+                    Array.Empty<StatusModifier>(), new[] { new StatusTriggerDefinition(StatusSignalKind.Applied, null, 0, new[] { new StatusActionDefinition(StatusActionKind.InvokeOperation, operation, 1, "atomic.operation") }) })
+            }) { RejectCommit = true };
+
+            var result = new StatusEffectSystem().Apply(new StatusApplyRequest(status, new EntityId(1), new EntityId(2), "atomic"), runtime, ContextAt(0));
+
+            Assert.That(result.Succeeded, Is.False);
+            Assert.That(result.Reason, Is.EqualTo("status.commit.test-rejected"));
+            Assert.That(runtime.StatusEffects.Instances, Is.Empty);
+            Assert.That(runtime.Operations, Is.Empty);
+            Assert.That(runtime.Signals, Is.Empty);
+        }
+
+        [Test]
+        public void NestedApplicationsShareTheRootOperationBudget()
+        {
+            var first = new ContentId("status.first"); var second = new ContentId("status.second"); var third = new ContentId("status.third");
+            var runtime = new TestRuntime(new Dictionary<ContentId, StatusEffectDefinition>
+            {
+                [first] = ChainedDefinition(first, second),
+                [second] = ChainedDefinition(second, third),
+                [third] = Definition(third, Array.Empty<StatusModifier>())
+            });
+
+            var result = new StatusEffectSystem(operationLimit: 1).Apply(new StatusApplyRequest(first, new EntityId(1), new EntityId(2), "root"), runtime, ContextAt(0));
+
+            Assert.That(result.Succeeded, Is.False);
+            Assert.That(result.Reason, Is.EqualTo("status.operation.budget.exhausted"));
+            Assert.That(runtime.StatusEffects.Instances, Is.Empty);
+        }
+
+        [Test]
+        public void CustomSignalIsPublishedOnceAfterTheTransactionCommits()
+        {
+            var status = new ContentId("status.signal"); var custom = new ContentId("signal.ready");
+            var runtime = new TestRuntime(new Dictionary<ContentId, StatusEffectDefinition>
+            {
+                [status] = new StatusEffectDefinition(status, StatusLifetimeKind.Permanent, 0, 0, StatusStackingPolicy.UniquePerSource, 1,
+                    Array.Empty<StatusModifier>(), new[] { new StatusTriggerDefinition(StatusSignalKind.Applied, null, 0, new[] { new StatusActionDefinition(StatusActionKind.EmitSignal, custom, 0, "emit.ready") }) })
+            });
+
+            Assert.That(new StatusEffectSystem().Apply(new StatusApplyRequest(status, new EntityId(1), new EntityId(2), "signal"), runtime, ContextAt(0)).Succeeded, Is.True);
+
+            Assert.That(runtime.Signals.Count(kind => kind == StatusSignalKind.Custom), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SamePriorityActionsExecuteInStableKeyOrder()
+        {
+            var status = new ContentId("status.order"); var first = new ContentId("operation.first"); var second = new ContentId("operation.second");
+            var runtime = new TestRuntime(new Dictionary<ContentId, StatusEffectDefinition>
+            {
+                [status] = new StatusEffectDefinition(status, StatusLifetimeKind.Permanent, 0, 0, StatusStackingPolicy.UniquePerSource, 1,
+                    Array.Empty<StatusModifier>(), new[] { new StatusTriggerDefinition(StatusSignalKind.Applied, null, 0, new[]
+                    {
+                        new StatusActionDefinition(StatusActionKind.InvokeOperation, second, 0, "z.second"),
+                        new StatusActionDefinition(StatusActionKind.InvokeOperation, first, 0, "a.first")
+                    }) })
+            });
+
+            Assert.That(new StatusEffectSystem().Apply(new StatusApplyRequest(status, new EntityId(1), new EntityId(2), "order"), runtime, ContextAt(0)).Succeeded, Is.True);
+
+            Assert.That(runtime.Operations, Is.EqualTo(new[] { "operation.first:0", "operation.second:0" }));
+        }
+
+        [Test]
+        public void ExpiringIntervalOperationKeepsItsExecutionSnapshot()
+        {
+            var status = new ContentId("status.expiring"); var operation = new ContentId("operation.interval");
+            var runtime = new TestRuntime(new Dictionary<ContentId, StatusEffectDefinition>
+            {
+                [status] = new StatusEffectDefinition(status, StatusLifetimeKind.FixedTicks, 1, 1, StatusStackingPolicy.UniquePerSource, 1,
+                    Array.Empty<StatusModifier>(), new[] { new StatusTriggerDefinition(StatusSignalKind.Interval, null, 0, new[] { new StatusActionDefinition(StatusActionKind.InvokeOperation, operation, 3, "interval.operation") }) })
+            });
+            var system = new StatusEffectSystem();
+            Assert.That(system.Apply(new StatusApplyRequest(status, new EntityId(1), new EntityId(2), "expiring"), runtime, ContextAt(0)).Succeeded, Is.True);
+
+            Assert.That(system.Advance(runtime, ContextAt(1)).Succeeded, Is.True);
+
+            Assert.That(runtime.StatusEffects.Instances, Is.Empty);
+            Assert.That(runtime.Operations, Is.EqualTo(new[] { "operation.interval:3" }));
+        }
+
         private static StatusEffectDefinition Definition(ContentId id, IEnumerable<StatusModifier> modifiers) => new StatusEffectDefinition(id, StatusLifetimeKind.Permanent, 0, 0, StatusStackingPolicy.UniquePerSource, 1, modifiers, Array.Empty<StatusTriggerDefinition>());
         private static StatusEffectDefinition ChainedDefinition(ContentId id, ContentId child) => new StatusEffectDefinition(id, StatusLifetimeKind.Permanent, 0, 0, StatusStackingPolicy.Independent, 16, Array.Empty<StatusModifier>(), new[] { new StatusTriggerDefinition(StatusSignalKind.Applied, null, 0, new[] { new StatusActionDefinition(StatusActionKind.ApplyStatus, child, 0, id.Value + ".apply") }) });
         private static SimulationContext ContextAt(long tick) { var context = new SimulationContext(new SimulationSession(new VersionMetadata("test", "rules", "content", "save", "replay"), 1, TimeSpan.FromMilliseconds(100)), new DeterministicRandomStreams()); context.Tick = new SimulationTick(tick); return context; }
@@ -138,8 +228,26 @@ namespace Weave.Tests.EditMode
             public List<StatusSignalKind> Signals { get; } = new List<StatusSignalKind>();
             public StatusEffectDefinition ResolveStatus(ContentId definitionId) => _definitions[definitionId];
             public bool Exists(EntityId entity) => entity.Value > 0;
-            public void Execute(in StatusOperationRequest request) => Operations.Add(request.OperationId.Value + ":" + request.Argument);
-            public void Emit(in StatusSignal signal) => Signals.Add(signal.Kind);
+            public bool RejectCommit { get; set; }
+
+            public bool Commit(StatusEffectState nextState, IReadOnlyList<StatusEffectIntent> intents, out string rejectionReason)
+            {
+                if (RejectCommit)
+                {
+                    rejectionReason = "status.commit.test-rejected";
+                    return false;
+                }
+
+                StatusEffects.Restore(nextState);
+                foreach (var intent in intents)
+                {
+                    if (intent.Kind == StatusEffectIntentKind.InvokeOperation) Operations.Add(intent.Operation.OperationId.Value + ":" + intent.Operation.Argument);
+                    else if (intent.Kind == StatusEffectIntentKind.PublishSignal) Signals.Add(intent.Signal.Kind);
+                }
+
+                rejectionReason = string.Empty;
+                return true;
+            }
         }
     }
 }

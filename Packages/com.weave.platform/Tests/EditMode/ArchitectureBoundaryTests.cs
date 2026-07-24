@@ -81,6 +81,26 @@ namespace Weave.Tests
             }
         }
 
+        [Test]
+        public void GameplayCoreAvoidsHistoricalRuntimeDependencies()
+        {
+            var gameplayRoot = Path.Combine(FindRuntimeRoot(), "Gameplay", "Kernel");
+            var assemblyDefinition = File.ReadAllText(Path.Combine(gameplayRoot, "Weave.Gameplay.asmdef"));
+            Assert.That(assemblyDefinition.Contains("Weave.Simulation"), Is.False);
+            Assert.That(assemblyDefinition.Contains("Weave.GameData"), Is.False);
+            Assert.That(assemblyDefinition.Contains("Weave.Application"), Is.False);
+            Assert.That(assemblyDefinition.Contains("Weave.Kernel"), Is.False);
+
+            foreach (var sourceFile in Directory.GetFiles(gameplayRoot, "*.cs", SearchOption.TopDirectoryOnly))
+            {
+                var source = File.ReadAllText(sourceFile);
+                Assert.That(source.Contains("using Weave.Simulation"), Is.False, sourceFile);
+                Assert.That(source.Contains("using Weave.GameData"), Is.False, sourceFile);
+                Assert.That(source.Contains("using Weave.Application"), Is.False, sourceFile);
+                Assert.That(source.Contains("using Weave.Kernel"), Is.False, sourceFile);
+            }
+        }
+
         private static string FindRuntimeRoot()
         {
             var current = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);

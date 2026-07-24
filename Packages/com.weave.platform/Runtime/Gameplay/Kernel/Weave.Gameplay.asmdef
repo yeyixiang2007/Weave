@@ -1,0 +1,10 @@
+{
+  "name": "Weave.Gameplay",
+  "rootNamespace": "Weave.Gameplay",
+  "references": [
+    "Weave.Contracts"
+  ],
+  "autoReferenced": true,
+  "overrideReferences": false,
+  "noEngineReferences": true
+}

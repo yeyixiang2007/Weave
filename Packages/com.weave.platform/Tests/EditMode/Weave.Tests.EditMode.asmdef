@@ -7,10 +7,15 @@
     "Weave.Accessibility",
     "Weave.Binding",
     "Weave.Editor.Build",
+    "Weave.Editor.Automation.Contracts",
+    "Weave.Editor.Automation.Core",
+    "Weave.Unity.Editor.Automation",
     "Weave.Editor.Core",
     "Weave.Editor.Csv",
     "Weave.Unity.Content",
     "Weave.GameData",
+    "Weave.Gameplay",
+    "Weave.Gameplay.Adapters",
     "Weave.Kernel",
     "Weave.Localization",
     "Weave.Messaging",
@@ -20,8 +25,7 @@
     "Weave.Persistence",
     "Weave.Serialization",
     "Weave.Simulation",
-    "Weave.UI",
-    "Weave.ReferenceCombat"
+    "Weave.UI"
   ],
   "includePlatforms": [
     "Editor"

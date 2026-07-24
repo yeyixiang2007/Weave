@@ -44,7 +44,7 @@ namespace Weave.Tests
         }
 
         [Test]
-        public void Compile_RejectsGraphRecursionBudgetBeyondRuntimeLimit()
+        public void Compile_RejectsPerGraphRecursionBudgetOverride()
         {
             var graph = new ContentGraphDocument("EffectGraph.effectgraph.csv", "burn.tick.graph", "effectgraph", new[]
             {
@@ -57,7 +57,7 @@ namespace Weave.Tests
             }, new[] { graph }, Array.Empty<ContentId>());
 
             Assert.That(result.Succeeded, Is.False);
-            Assert.That(result.Diagnostics, Has.Some.Matches<ContentDiagnostic>(item => item.Code == "status.graph.recursion_budget"));
+            Assert.That(result.Diagnostics, Has.Some.Matches<ContentDiagnostic>(item => item.Code == "status.graph.recursion_budget.unsupported"));
         }
 
         private static ContentGraphDocument Graph(string id, string nodeId, string action, string operation) => new ContentGraphDocument("EffectGraph.effectgraph.csv", id, "effectgraph", new[] { new ContentGraphNode(nodeId, new Dictionary<string, string> { ["Action"] = action, ["TargetId"] = operation, ["OperationId"] = operation, ["TargetFanout"] = "1" }) }, Array.Empty<ContentGraphEdge>(), true);

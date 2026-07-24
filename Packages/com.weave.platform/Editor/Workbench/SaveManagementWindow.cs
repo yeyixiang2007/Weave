@@ -20,26 +20,19 @@ namespace Weave.Editor.Workbench
         internal static IReadOnlyDictionary<string, IManagedSaveStore> Registered => Stores;
     }
 
-    public sealed class SaveManagementWindow : EditorWindow
+    public sealed class SaveManagementCommandPanelTab : ICommandPanelTab
     {
         private Vector2 _scroll;
+        public string Id => "saves";
+        public string DisplayName => "Saves";
 
-        [MenuItem("Tools/Weave/Save Management")]
-        public static void Open()
-        {
-            var window = GetWindow<SaveManagementWindow>();
-            window.titleContent = new GUIContent("Save Management");
-            window.minSize = new Vector2(760f, 420f);
-            window.Show();
-        }
-
-        private void OnGUI()
+        public void Draw(CommandPanelContext context)
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
                 GUILayout.Label("Managed Save Stores", EditorStyles.toolbarButton);
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("Refresh", EditorStyles.toolbarButton)) Repaint();
+                if (GUILayout.Button("Refresh", EditorStyles.toolbarButton)) context.Repaint();
             }
             if (SaveManagementStores.Registered.Count == 0)
             {

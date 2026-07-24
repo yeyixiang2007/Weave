@@ -520,7 +520,7 @@ Domain 使用 Aggregate、Entity、Value Object、Policy、Domain Service 和 Do
 | `SimulationHost` | 接收 Command、驱动状态、发布 Event 并管理会话生命周期 |
 | `RuleSet` | 定义玩法阶段、合法性、结算和胜负规则 |
 | `TickScheduler` | 以稳定顺序处理输入、系统、触发器和输出 |
-| `EffectProcessor` | 执行 Status Effect 和 Effect Graph，并实施预算限制 |
+| `EffectProcessor` | 在事务中调度 Status Effect 和 Effect Graph，并实施根级预算与原子提交 |
 | `SnapshotStore` | 创建、验证和恢复状态快照 |
 | `ReplayRecorder` | 记录 Seed、Command、版本、快照和结果哈希 |
 
@@ -636,7 +636,7 @@ Unity Entities/DOTS 是可选高性能 Adapter，用于真实性能数据证明�
 
 | 模块 | 职责 | 依赖约束 |
 |---|---|---|
-| `StatusEffects` | Buff、Debuff、Modifier、Trigger、Dispel 和 Immunity | 不调用网络、支付、文件或 Unity API |
+| `StatusEffects` | 事务化状态生命周期、Modifier 投影、Trigger 和 Intent 调度 | 不调用网络、支付、文件或 Unity API；驱散和免疫语义属于产品扩展 |
 | `Inventory` | 物品、材料、装备和局内资源 | 通过 Command 修改，定义与实例分离 |
 | `Progression` | 等级、经验、解锁和长期进度 | 与产品成长曲线解耦 |
 | `Rewards` | 奖励生成、发放、领取和幂等 | 正式奖励通过可信服务确认 |
@@ -664,21 +664,21 @@ Unity Entities/DOTS 是可选高性能 Adapter，用于真实性能数据证明�
 
 ### 5.6 Status Effect 模块设计
 
-Status Effect 是 Buff、Debuff、控制、持续伤害、光环和属性修改的统一模型。
+Status Effect 是确定性的状态生命周期与规则调度器。它可以支撑 Buff、Debuff、控制、持续伤害、光环和属性修改，但不定义伤害、护盾、暴击、抽牌或其他产品玩法语义。
 
 | 组件 | 职责 |
 |---|---|
 | `StatusDefinition` | 静态配置、标签、持续类型、叠层和效果图引用 |
 | `StatusInstance` | 来源、目标、层数、剩余时间、应用序号和运行状态 |
-| `DurationPolicy` | 永久、Tick、回合、次数或条件持续 |
+| `DurationPolicy` | 已启用的永久和 Tick 生命周期；其他生命周期只在有真实消费者时扩展 |
 | `StackingPolicy` | 覆盖、刷新、叠层、独立实例和上限处理 |
 | `Modifier` | Flat、PercentAdd、PercentMultiply、Clamp 和 Override |
-| `Trigger` | Applied、Removed、Tick、Turn、Damage、CardPlayed 等触发点 |
-| `Condition` | 类型安全的执行条件和目标筛选 |
-| `Effect` | 伤害、治疗、添加状态、移动、抽牌、资源变化等结果 |
-| `DispelPolicy` | 驱散类型、优先级、不可驱散和免疫规则 |
+| `Trigger` | 生命周期或产品提供的 Signal；按确定顺序进入单一事务队列 |
+| `Condition` | 可复用的实体存在性条件；产品条件由 RuleSet 解释 |
+| `Intent` | ApplyStatus、RemoveSelf、EmitSignal 或 InvokeOperation；后者由 RuleSet 解释为产品结果 |
+| `Transaction` | 工作状态、全链路预算和延迟 Intent；成功时原子提交，失败时不产生可见副作用 |
 
-同一阶段内按 `Priority`、`AppliedSequence`、`SourceEntityId` 和 `StatusInstanceId` 稳定排序。运行时必须限制最大触发深度、单 Command 事件数、单 Tick Effect 数和单实体状态实例数。
+同一阶段内按 Signal 队列顺序、`Priority`、Trigger/Action `StableKey`、Owner 和 `StatusInstanceId` 稳定排序。递归深度、Signal 和操作预算属于根事务，嵌套触发不能重新取得预算。RuleSet 必须在同一提交点解释 Intent 并写入领域状态，保证失败不会留下半截状态、事件或玩法结果。
 
 ### 5.7 平台能力目录
 

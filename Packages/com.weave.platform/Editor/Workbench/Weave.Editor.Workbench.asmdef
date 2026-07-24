@@ -8,7 +8,9 @@
     "Weave.Persistence",
     "Weave.UI",
     "Weave.GameData",
-    "Weave.Contracts"
+    "Weave.Contracts",
+    "Weave.Unity.Bootstrap",
+    "VContainer"
   ],
   "includePlatforms": [
     "Editor"

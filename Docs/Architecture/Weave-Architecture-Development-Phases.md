@@ -247,8 +247,8 @@
 - Simulation：SimulationHost、RuleSet 生命周期、七阶段 Tick/回合推进、稳定 Scheduler、EffectProcessor、SnapshotStore、State Hash。
 - 时间与并发：集中 Runtime Driver 的纯 C# 模型、每帧补算预算、Tick Debt、单写者和后台结果同步点。
 - 随机与 Replay：显式 Seed、命名随机流状态、版本、Command 序列、必要快照和最终 Hash；Replay Envelope 使用 MessagePack-CSharp AOT/代码生成、稳定且不复用字段号，禁止 Typeless/动态猜型；缺失指定版本时明确失败。
-- 产品侧最小 Status Effect：只实现参考 RuleSet 实际需要的持续、叠层、Modifier、Trigger 和预算路径，稳定排序及 Base/Flat/PercentAdd/PercentMultiply/Clamp/Override 顺序；不在本阶段提取为平台通用模块。
-- 执行预算：最大触发深度、单 Command 事件数、单 Tick Effect 数和单实体状态数，预算失败不污染提交状态。
+- 共享 Status Effect 内核：只提供确定性的持续、叠层、Modifier 投影、Trigger 调度、快照和事务预算；伤害、护盾和其他玩法结果保留在参考 RuleSet 的 Operation 实现中。
+- 执行预算：最大触发深度、单 Command 事件数、单 Tick Effect 数和单实体状态数。一个根事务共享预算，预算失败不污染状态、事件或 RuleSet 玩法结果。
 - Testing：Domain/Simulation TestKit、Headless Runner、Seed Explorer、Replay TestKit；失败 Seed 自动最小化并保存为回归 Fixture。
 - 参考 RuleSet 必须是一条真实纵向用例，可选择最小回合制战斗；另一个产品侧极小 RuleSet 只用于验证扩展，不构成共享能力的第二个真实消费者。
 
@@ -262,7 +262,7 @@
 - Command 拒绝返回稳定 Error，不抛业务异常；重复 Command 不重复生效。
 - Tick 卡顿产生可观测 Tick Debt，按预算受控追赶，不静默丢 Tick、不无限补算。
 - 后台任务不能直接写 Aggregate，只有明确同步点可按稳定顺序合并。
-- 新增另一个产品侧极小 RuleSet 证明扩展无需修改既有 RuleSet，但 Status Effect 等能力仍留在产品侧，等待规模化准入阶段的两个真实用例提取门槛。
+- 新增另一个产品侧极小 RuleSet 证明扩展无需修改既有 RuleSet。共享 Status Effect 只提供事务化状态调度；任何新的产品语义仍等待两个真实用例后才进入共享契约。
 - 覆盖测试层 1-4，以及 QS-01、02、04、10、12、28、29、34、39、42；落实 ADR-006。
 
 ### 建议小步提交
@@ -282,9 +282,9 @@
 
 任何代码、注释、测试、路径、API、配置、日志和交付文档不得包含阶段、任务、步骤或执行顺序的数字编号，也不得引用本计划顺序；只能使用稳定的领域语义命名。
 
-多 Agent 分别拥有 Application、最小 GameData Runtime、Simulation/Replay、产品侧 Status Effect/Headless TestKit 的非重叠文件；一个 Agent 做跨模块集成建议但不直接改他人文件。Independent Verifier 用不同容器顺序、帧 delta、重复 Command、递归 Effect、后台写入、缺失 GameDataVersion 和旧 Fixture 交叉验收。所有 Agent 留在当前分支，禁止分支/worktree 操作；Integrator 小步提交，一个可运行行为配套测试。
+多 Agent 分别拥有 Application、最小 GameData Runtime、Simulation/Replay、事务化 Status Effect/Headless TestKit 的非重叠文件；一个 Agent 做跨模块集成建议但不直接改他人文件。Independent Verifier 用不同容器顺序、帧 delta、重复 Command、递归 Effect、后台写入、缺失 GameDataVersion 和旧 Fixture 交叉验收。所有 Agent 留在当前分支，禁止分支/worktree 操作；Integrator 小步提交，一个可运行行为配套测试。
 
-固定 Release/RuleSet/GameData/Seed/Command 作为演示证据。Status Effect 保留在产品模块，不把测试替身计算为第二个真实消费者。必须通过 QS-01/02/04/10/12/28/29/34/39/42、ADR-006 和测试层 1-4，保存失败 Seed，更新 Coverage Ledger 与风险 R05/R06/R10/R17/R28/R42/R45 状态后才完成。
+固定 Release/RuleSet/GameData/Seed/Command 作为演示证据。Status Effect 的共享部分限于事务化状态调度，不把测试替身计算为产品玩法语义的第二个真实消费者。必须通过 QS-01/02/04/10/12/28/29/34/39/42、ADR-006 和测试层 1-4，保存失败 Seed，更新 Coverage Ledger 与风险 R05/R06/R10/R17/R28/R42/R45 状态后才完成。
 ```
 
 ## GameData 与内容编译闭环
@@ -774,7 +774,7 @@ Independent Verifier 比较优化前后 P50/P95/P99/max，禁用候选能力复�
 | 设计区域 | 首次交付阶段 | 完整/高级验收阶段 |
 |---|---:|---:|
 | Kernel、Contracts、Services、Module Runtime、Profile | 平台骨架与稳定协议 | 高级能力与规模化准入时全量回归 |
-| Application、Domain、Simulation、产品 Status Effects、Replay | 纯 C# 规则与确定性闭环 | 高级能力与规模化准入时验证提取、规模和跨平台 |
+| Application、Domain、Simulation、事务化 Status Effects、Replay | 纯 C# 规则与确定性闭环 | 高级能力与规模化准入时验证提取、规模和跨平台 |
 | Messaging | 平台骨架与稳定协议 | 规则闭环验证提交；交付发布与联机能力验证 Integration |
 | Binding | Binding、UI、本地化与辅助功能 | 高级能力与规模化准入时回归第三方 Backend |
 | GameData、Serialization、Editor.Core、内容管线 | GameData 与内容编译闭环 | 可观测、构建、内容交付与发布 |

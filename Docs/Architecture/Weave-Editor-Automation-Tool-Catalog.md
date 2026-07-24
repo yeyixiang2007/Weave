@@ -704,6 +704,123 @@ These tools use the same Gateway contract but are absent from the standard MCP p
 
 Build, signing, and publishing tools never accept arbitrary commands, executable paths, environment variables, or network destinations.
 
+## Weave Framework Tools
+
+`weave.*` tools expose framework contracts and evidence rather than arbitrary Unity state. They are platform tools: a product may invoke them, but it may not redefine their input meaning, validation rules, or result schema. Product-specific construction remains in the Product Tools section.
+
+The status below distinguishes an underlying capability already present in this repository from an Automation adapter that still needs to be registered. `Available` means the framework already has a stable implementation that an Editor Tool may wrap; it does not mean the MCP Tool is implemented or exposed yet.
+
+### Runtime Composition
+
+| ToolId | Intent | Access | Confirmation | Status |
+|---|---|---|---|---|
+| `weave.runtime-profile.inspect` | Read one Runtime Profile, declared composition asset, enabled adapters, and startup diagnostics | ReadOnly | Direct | Available: RuntimeProfileAsset and Bootstrap diagnostics |
+| `weave.runtime-profile.validate` | Validate profile identity, composition assignment, required capabilities, and Player-build isolation | ReadOnly | Direct | Adapter required |
+| `weave.modules.inspect` | Read registered Module Manifests, versions, capabilities, dependencies, and lifecycle state | ReadOnly | Direct | Available: ModuleHost contracts |
+| `weave.modules.validate` | Validate duplicate IDs, semantic-version compatibility, dependency order, and capability requirements | ReadOnly | Direct | Adapter required |
+
+These tools inspect the active Profile and explicit Module Manifest registrations only. They do not scan arbitrary assemblies, create modules by reflection, or mutate VContainer registrations.
+
+### Content And Status Effects
+
+| ToolId | Intent | Access | Confirmation | Status |
+|---|---|---|---|---|
+| `weave.content-project.create` | Create a schema-backed Content Project in an approved root | AssetWrite | PreviewRequired | Available: ContentProjectScaffolder |
+| `weave.content-project.inspect` | Read project schema, source roots, profiles, operation IDs, input fingerprint, and artifact state | ReadOnly | Direct | Available: ContentProjectLoader and Workbench contracts |
+| `weave.content-project.validate` | Validate CSV and graph sources, schemas, content references, and profile policy | ReadOnly | Direct | Available: ContentBuildRunner |
+| `weave.content-project.build-preview` | Compile valid content into a fingerprinted preview artifact set | External | PreviewRequired | Available: ContentBuildRunner |
+| `weave.content-project.publish` | Publish the current validated artifact set using the declared Content Project profile | External | ExplicitRequired | Available: ContentProjectWorkbench and AtomicContentPublisher |
+| `weave.status-effects.compile` | Compile one approved Content Project into typed Status Effect definitions and diagnostics | ReadOnly | Direct | Available: StatusEffectContentCompiler |
+| `weave.status-effects.inspect` | Read typed Status Effect lifetime, stacking, duration, modifiers, triggers, and source diagnostics | ReadOnly | Direct | Available: Command Panel Status Effects tab catalog |
+| `weave.status-effects.validate` | Validate definitions, trigger graph limits, operation references, and deterministic root-transaction budgets | ReadOnly | Direct | Available: StatusEffectDefinitionValidator; adapter required for project-level report |
+
+`weave.content-project.publish` must bind the preview's input fingerprint, profile, artifact hashes, and current source revisions. A new source read, schema read, or profile change invalidates the prior preview. Status Effect tools operate on compiled definitions and diagnostics; they never edit source CSV, graph JSON, or serialized runtime objects through an unbounded payload.
+
+### Content Integrity And Compatibility
+
+| ToolId | Intent | Access | Confirmation | Status |
+|---|---|---|---|---|
+| `weave.content-manifest.inspect` | Read a Content Manifest's release, schema, GameData, compatibility range, artifact, and binding metadata | ReadOnly | Direct | Available: ContentManifestJsonCodec |
+| `weave.content-manifest.validate` | Validate manifest structure, artifact hashes, compatibility range, ContentId bindings, and approved artifact locations | ReadOnly | Direct | Available: ContentIntegrityVerifier; adapter required for full report |
+| `weave.gamedata.validate` | Decode compiled GameData with the AOT codec and report schema, definition, graph, and serialization failures | ReadOnly | Direct | Available: GameDataBinaryCodec and GameDataSerializationPolicy |
+
+Compatibility tools do not repair a manifest, assign a new version, or replace an artifact. Creating a new release manifest remains a Release-profile operation and must consume verified immutable artifacts.
+
+### Unity Content Bindings
+
+| ToolId | Intent | Access | Confirmation | Status |
+|---|---|---|---|---|
+| `weave.asset-bindings.inspect` | Read ContentId-to-Unity Asset binding records, GUIDs, addresses, labels, and ownership metadata | ReadOnly | Direct | Available: UnityAssetBindingCatalog |
+| `weave.asset-bindings.validate` | Validate missing Assets, duplicate ContentIds, unsupported bindings, and catalog consistency | ReadOnly | Direct | Available: UnityAssetBindingCatalogValidator |
+| `weave.asset-bindings.export` | Export validated bindings as deterministic content artifact inputs | External | PreviewRequired | Available: UnityAssetBindingExporter |
+
+Binding tools use ContentId and AssetGuid as their persistent identity. They must not accept caller-supplied AssetDatabase paths as authority, and they may not make an Addressables entry valid merely by assigning an address.
+
+### Simulation And Replay Evidence
+
+| ToolId | Intent | Access | Confirmation | Status |
+|---|---|---|---|---|
+| `weave.replay.inspect` | Read Replay header, version metadata, command envelope count, snapshots, and result hashes | ReadOnly | Direct | Available: ReplayBinaryCodec and Replay contracts |
+| `weave.replay.validate` | Decode a Replay with registered codecs and report compatibility, payload, or version failures | ReadOnly | Direct | Available: ReplayBinaryCodec and ReplayCommandRegistry |
+| `weave.replay.verify` | Run a registered headless replay verifier and return committed state hashes, event evidence, and mismatch diagnostics | External | PreviewRequired | Adapter required; supported by Simulation and Replay test infrastructure |
+| `weave.simulation.inspect` | Read registered simulation session tick, phase, seed identity, budget policy, and snapshot availability | ReadOnly | Direct | Adapter required |
+| `weave.simulation.verify-determinism` | Execute a bounded registered verification scenario under fixed seed and tick partitioning, then compare state hashes and event order | External | PreviewRequired | Adapter required; supported by SimulationReplayVerificationTests |
+
+Replay tools never inject Command instances, alter an active session, or treat presentation timing, Unity references, or transport payloads as replay evidence. Verification scenarios are explicitly registered by a RuleSet or TestKit and run headlessly; no generic "execute simulation" tool is exposed.
+
+### Runtime Lifecycle Diagnostics
+
+| ToolId | Intent | Access | Confirmation | Status |
+|---|---|---|---|---|
+| `weave.scene-flow.inspect` | Read the active route, SceneScope, scene lease, owned resources, and most recent transition failure | ReadOnly | Direct | Adapter required; supported by SceneFlowCoordinator and SceneScope |
+| `weave.player-loop.inspect` | Read registered Weave frame systems, phase order, frame ownership, and recent frame diagnostics | ReadOnly | Direct | Adapter required; supported by WeavePlayerLoop |
+| `weave.simulation.tick-debt.inspect` | Read simulation tick debt, catch-up budget, dropped or deferred work, and observer diagnostics | ReadOnly | Direct | Adapter required; supported by SimulationFrameSystem and ITickDebtObserver |
+
+Lifecycle diagnostics only inspect active composition state. They cannot add frame systems, advance a simulation, force a Scene transition, or dispose a live scope.
+
+### Localization, Accessibility, And Input
+
+| ToolId | Intent | Access | Confirmation | Status |
+|---|---|---|---|---|
+| `weave.localization.inspect` | Read registered locales, fallback chain, resolved text profile, missing-key diagnostics, and RTL or font fallback state | ReadOnly | Direct | Adapter required; supported by LocalizationSession and ILocalizationDiagnostics |
+| `weave.localization.validate` | Validate required locale coverage, fallback resolution, formatted arguments, and registered font or asset variants | ReadOnly | Direct | Adapter required |
+| `weave.accessibility.inspect-policy` | Read effective accessibility defaults, remote policy, protected user-choice boundaries, and persisted preference schema | ReadOnly | Direct | Adapter required; supported by AccessibilityPolicyCoordinator |
+| `weave.accessibility.validate` | Validate policy precedence, supported settings, persistence migration, and event dispatch requirements | ReadOnly | Direct | Adapter required |
+| `weave.input-mapping.inspect` | Read Input Context routes, action-to-Command mappings, command metadata requirements, and active adapter state | ReadOnly | Direct | Adapter required; supported by InputCommandMap and InputCommandAdapter |
+| `weave.input-mapping.validate` | Validate duplicate routes, unmapped required actions, Command factory failures, and context transition coverage | ReadOnly | Direct | Adapter required |
+
+Accessibility tools expose policy and schema diagnostics, never another user's preference values. Input tools inspect and validate mappings; they do not submit Commands or mutate authoritative state.
+
+### Runtime Inspection And Save Operations
+
+| ToolId | Intent | Access | Confirmation | Status |
+|---|---|---|---|---|
+| `weave.ui-router.inspect` | Read page and modal stacks, screen lifecycle, backend identity, and active view, binding, handle, and scope counts | ReadOnly | Direct | Available: UIRouter diagnostics and Workbench registry |
+| `weave.ui-router.validate` | Validate screen catalog uniqueness, backend capabilities, binding-context compatibility, lifecycle policy, and route-layer constraints | ReadOnly | Direct | Available: UIScreenCatalog and UIBackendValidator; adapter required for active composition report |
+| `weave.save-stores.inspect` | Read registered managed save stores and slot metadata without reading secret material or raw save payloads | ReadOnly | Direct | Available: IManagedSaveStore and Command Panel Saves tab |
+| `weave.save-slot.validate` | Validate one declared slot's envelope, schema, content integrity, and registered validator result without returning raw player data | ReadOnly | Direct | Available: SaveEnvelope codec and ISaveValidator contracts |
+| `weave.save-slot.preview-migration` | Load a declared slot through registered migrations and return source/target schema, required steps, compatibility, and a bound preview | ReadOnly | Direct | Available: SaveMigrationRegistry; adapter required |
+| `weave.save-conflicts.inspect` | Read registered conflict candidates, timestamps, versions, and resolver recommendation for one declared store and slot | ReadOnly | Direct | Adapter required; supported by SaveCoordinator and ISaveConflictResolver |
+| `weave.save-slot.backup` | Create a backup through a registered store for one declared slot | External | PreviewRequired | Available: IManagedSaveStore |
+| `weave.save-slot.delete` | Delete one declared slot through its registered store after an exact slot preview | External | ExplicitRequired | Available: IManagedSaveStore |
+
+### Resource Lifecycle
+
+| ToolId | Intent | Access | Confirmation | Status |
+|---|---|---|---|---|
+| `weave.resources.inspect-cache` | Read registered asset-provider cache entries, reference counts, byte budgets, pending operations, and eviction diagnostics | ReadOnly | Direct | Adapter required; supported by IAssetProvider implementations |
+| `weave.resources.inspect-preload-scope` | Read a registered preload scope's requested ContentIds, resolved handles, ownership, and release state | ReadOnly | Direct | Adapter required; supported by AssetPreloadScope |
+| `weave.resources.validate-lifecycle` | Run a bounded registered resource lifecycle check for duplicate loads, cancellation, handle release, and cache-budget conformance | External | PreviewRequired | Adapter required; supported by resource contracts and leak tests |
+
+Save tools address a registered store ID and declared slot ID, never an arbitrary filesystem location. Destructive operations remain store-owned, return auditable slot metadata, and do not expose credentials, cloud endpoints, or raw player data in result payloads.
+
+### Registration Rules
+
+- These ToolIds belong to the Weave platform catalog and are registered by explicit Automation modules; no caller chooses a handler type or a RuleSet implementation through payload data.
+- An `Available` underlying capability still requires a descriptor, typed request/result mapper, profile policy, audit redaction, and positive and negative contract tests before becoming `Qualified`.
+- Framework tools may compose Workbench, validator, compiler, Replay, or runtime diagnostics services directly. They must not call public MCP tools recursively.
+- Product modules extend the framework through product-language ToolIds and may invoke these framework services internally, but must not reuse `weave.*` names for product-specific behavior.
+
 ## Product Tools
 
 Product-specific tools live under `Assets/Product/Editor/Automation`, use the same descriptors and Gateway, and operate in stable product language. Examples include encounter creation, wave editing, card catalog validation, Buff graph compilation, combat sandbox setup, localization fixture creation, and representative page assembly.
