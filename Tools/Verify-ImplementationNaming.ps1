@@ -5,9 +5,9 @@ $includedExtensions = @('.asmdef', '.cs', '.json', '.md', '.ps1', '.yaml', '.yml
 $excludedRoots = @(
     '.git',
     '.weave-mermaid-render',
-    'Docs\Architecture',
-    'Assets\ShipWar\Docs',
-    'Packages\com.weave.platform',
+    'Docs/Architecture',
+    'Assets/ShipWar/Docs',
+    'Packages/com.weave.platform',
     'Library',
     'Logs',
     'Temp'
@@ -20,11 +20,11 @@ $forbiddenPatterns = @(
 
 $violations = Get-ChildItem -Path $repositoryRoot -Recurse -File |
     Where-Object {
-        $relativePath = $_.FullName.Substring($repositoryRoot.Length).TrimStart('\')
+        $relativePath = $_.FullName.Substring($repositoryRoot.Length).TrimStart([char[]]@('\', '/')).Replace('\', '/')
         $includedExtensions -contains $_.Extension -and
         -not ($excludedRoots | Where-Object {
             $relativePath.Equals($_, [System.StringComparison]::OrdinalIgnoreCase) -or
-            $relativePath.StartsWith("$_\", [System.StringComparison]::OrdinalIgnoreCase)
+            $relativePath.StartsWith("$_/", [System.StringComparison]::OrdinalIgnoreCase)
         })
     } |
     Select-String -Pattern $forbiddenPatterns

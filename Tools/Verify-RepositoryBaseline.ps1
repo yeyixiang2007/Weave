@@ -47,7 +47,7 @@ foreach ($heading in @('Problem', 'Consumers', 'Classification', 'State Owner', 
 
 $packageManifest = Get-Content -LiteralPath (Join-Path $root 'Packages/com.weave.platform/package.json') -Raw | ConvertFrom-Json
 Require ($packageManifest.unity -eq '2022.3') 'The package Unity baseline does not match the compatibility matrix.'
-Require ($packageManifest.version -eq '0.1.0-preview.2') 'The framework package version does not match the verified game baseline.'
+Require ($packageManifest.version -eq '0.1.0-preview.3') 'The framework package version does not match the verified game baseline.'
 
 $assemblyNames = @{}
 $assemblyDefinitions = Get-ChildItem -LiteralPath (Join-Path $root 'Packages/com.weave.platform') -Filter '*.asmdef' -Recurse
