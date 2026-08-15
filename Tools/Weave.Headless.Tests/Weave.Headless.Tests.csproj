@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <LangVersion>9.0</LangVersion>
+    <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -12,7 +12,6 @@
   <ItemGroup>
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Foundation\Kernel\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Foundation\Contracts\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Foundation\Modules\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Foundation\Messaging\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Gameplay\Application\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Gameplay\GameData\**\*.cs" />
@@ -21,26 +20,31 @@
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Gameplay\Replay\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Simulation\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\Presentation\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\Binding\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\UI\**\*.cs" />
-    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\Localization\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\Accessibility\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Experience\Binding\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Platform\Serialization\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Platform\Resources\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Platform\Persistence\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Platform\Online\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Platform\Release\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Platform\Settings\**\*.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Unity\Input\**\*.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Unity\Bootstrap\RuntimeSession.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Unity\Bootstrap\RuntimeObservability.cs" />
+    <Compile Include="..\..\Packages\com.weave.platform\Runtime\Unity\Bootstrap\RuntimeTickDebtObserver.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Unity\Adapter\**\*.cs"
              Exclude="..\..\Packages\com.weave.platform\Runtime\Unity\Adapter\UnityUnscaledTimeDriver.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Runtime\Unity\Presentation\**\*.cs"
-             Exclude="..\..\Packages\com.weave.platform\Runtime\Unity\Presentation\UnityAudioVfxBackends.cs" />
+             Exclude="..\..\Packages\com.weave.platform\Runtime\Unity\Presentation\UnityAudioVfxBackends.cs;..\..\Packages\com.weave.platform\Runtime\Unity\Presentation\UnityAudioRuntime.cs;..\..\Packages\com.weave.platform\Runtime\Unity\Presentation\UnityVfxRuntime.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Editor\**\*.cs" Exclude="..\..\Packages\com.weave.platform\Editor\UnityContent\**\*.cs;..\..\Packages\com.weave.platform\Editor\Workbench\**\*.cs;..\..\Packages\com.weave.platform\Editor\Automation\Unity\**\*.cs" />
     <Compile Include="..\Weave.Editor.McpServer\McpProtocolHost.cs" Link="EditorAutomation\McpProtocolHost.cs" />
     <Compile Include="McpToolSchemaTests.cs" />
     <Compile Include="..\..\Packages\com.weave.platform\Tests\EditMode\**\*.cs"
-             Exclude="..\..\Packages\com.weave.platform\Tests\EditMode\UnityAssetBindingTests.cs;..\..\Packages\com.weave.platform\Tests\EditMode\BindingFixtureAsset.cs;..\..\Packages\com.weave.platform\Tests\EditMode\UnityPresentation\UnityAudioVfxBackendTests.cs;..\..\Packages\com.weave.platform\Tests\EditMode\EditorAutomationUnityIntegrationTests.cs" />
+             Exclude="..\..\Packages\com.weave.platform\Tests\EditMode\UnityAssetBindingTests.cs;..\..\Packages\com.weave.platform\Tests\EditMode\BindingFixtureAsset.cs;..\..\Packages\com.weave.platform\Tests\EditMode\UnityPresentation\UnityAudioVfxBackendTests.cs;..\..\Packages\com.weave.platform\Tests\EditMode\EditorAutomationUnityIntegrationTests.cs;..\..\Packages\com.weave.platform\Tests\EditMode\ReleaseAddressablesCatalogTests.cs;..\..\Packages\com.weave.platform\Tests\EditMode\NotifyingUITransitionDriverTests.cs" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="MessagePack" Version="2.5.198" />
+    <PackageReference Include="MessagePack" Version="3.1.8" />
     <PackageReference Include="CsvHelper" Version="30.0.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.2" />

@@ -15,6 +15,18 @@ Require ($projectVersion -match 'm_EditorVersion: 2022\.3\.62f3c1') 'The Unity E
 Require (Test-Path -LiteralPath (Join-Path $root 'Packages/packages-lock.json')) 'The Unity package lock is missing.'
 Require (Test-Path -LiteralPath (Join-Path $root 'Tools/Weave.Headless.Tests/packages.lock.json')) 'The NuGet package lock is missing.'
 
+$submoduleConfigPath = Join-Path $root '.gitmodules'
+Require (Test-Path -LiteralPath $submoduleConfigPath) 'The framework submodule configuration is missing.'
+$submoduleUrl = & git -C $root config -f $submoduleConfigPath --get 'submodule.Packages/com.weave.platform.url'
+Require ($LASTEXITCODE -eq 0 -and $submoduleUrl -eq 'https://github.com/yeyixiang2007/Weave.Platform.git') 'The framework submodule URL is not pinned to the canonical repository.'
+$submoduleBranch = & git -C $root config -f $submoduleConfigPath --get 'submodule.Packages/com.weave.platform.branch'
+Require ($LASTEXITCODE -eq 0 -and $submoduleBranch -eq 'main') 'The framework development branch is not pinned to main.'
+$gitlink = & git -C $root ls-files -s -- 'Packages/com.weave.platform'
+Require ($LASTEXITCODE -eq 0 -and $gitlink -match '^160000\s+([0-9a-f]{40})\s+0\s+') 'The framework path is not recorded as a gitlink.'
+$expectedFrameworkCommit = $Matches[1]
+$actualFrameworkCommit = & git -C (Join-Path $root 'Packages/com.weave.platform') rev-parse HEAD
+Require ($LASTEXITCODE -eq 0 -and $actualFrameworkCommit -eq $expectedFrameworkCommit) 'The checked-out framework commit does not match the game repository gitlink.'
+
 $attributes = Get-Content -LiteralPath (Join-Path $root '.gitattributes') -Raw
 foreach ($pattern in @('*.png filter=lfs', '*.wav filter=lfs', '*.ttf filter=lfs', '*.psd filter=lfs', '*.fbx filter=lfs', '*.mp4 filter=lfs')) {
     Require ($attributes.Contains($pattern)) "Git LFS rule is missing: $pattern"
@@ -35,6 +47,7 @@ foreach ($heading in @('Problem', 'Consumers', 'Classification', 'State Owner', 
 
 $packageManifest = Get-Content -LiteralPath (Join-Path $root 'Packages/com.weave.platform/package.json') -Raw | ConvertFrom-Json
 Require ($packageManifest.unity -eq '2022.3') 'The package Unity baseline does not match the compatibility matrix.'
+Require ($packageManifest.version -eq '0.1.0-preview.2') 'The framework package version does not match the verified game baseline.'
 
 $assemblyNames = @{}
 $assemblyDefinitions = Get-ChildItem -LiteralPath (Join-Path $root 'Packages/com.weave.platform') -Filter '*.asmdef' -Recurse

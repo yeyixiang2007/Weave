@@ -1,8 +1,0 @@
-{
-  "name": "Weave.Kernel",
-  "rootNamespace": "Weave.Kernel",
-  "references": [],
-  "autoReferenced": true,
-  "overrideReferences": false,
-  "noEngineReferences": true
-}

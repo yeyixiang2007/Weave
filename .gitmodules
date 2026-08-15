@@ -1,0 +1,4 @@
+[submodule "Packages/com.weave.platform"]
+	path = Packages/com.weave.platform
+	url = https://github.com/yeyixiang2007/Weave.Platform.git
+	branch = main

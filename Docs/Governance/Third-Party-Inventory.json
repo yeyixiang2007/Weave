@@ -2,11 +2,11 @@
   "artifacts": [
     {
       "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/MessagePack.Annotations.dll",
-      "sha256": "8a4600fa4fa8d63d816e725adf7167532938db33195b827334e9c5f8ef34206e"
+      "sha256": "bba53a8b44184fce30178502149ada027185e17f4156baf2dc38ad6c1550cdd6"
     },
     {
       "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/MessagePack.dll",
-      "sha256": "45f787d35fd18f3f5b8aaed0b684b6e467f52e16b7aafe36b573ea449009301d"
+      "sha256": "e6d0afae348eb2e8f12d8fbf65a26975e8d64fb723557c3ad845cf3e120a4100"
     },
     {
       "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/Microsoft.Bcl.AsyncInterfaces.dll",
@@ -14,11 +14,11 @@
     },
     {
       "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/Microsoft.NET.StringTools.dll",
-      "sha256": "389aacd0e9c261fcfb417c75d602bba4be80031b9472f623dfbcd4bd46aa1bd8"
+      "sha256": "391643a1db7c8730ca829e3fa461f804047dc9db51e13e5a64d4b59b844664a5"
     },
     {
       "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/System.Collections.Immutable.dll",
-      "sha256": "1200b0d64b654c3181e80824ba26d821235fca03bc8d2f3749ee706dfcc5af97"
+      "sha256": "5b1b1c83ba3d135c2fdfe425842fbe9c7432878b7e468623acb554c69b4c130f"
     },
     {
       "path": "Packages/com.weave.platform/Runtime/ThirdParty/MessagePack/System.Runtime.CompilerServices.Unsafe.dll",

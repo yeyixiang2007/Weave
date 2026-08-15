@@ -61,5 +61,6 @@ function Invoke-UnityTests([string]$platform, [bool]$useGraphics) {
 }
 
 Invoke-UnityTests 'EditMode' $true
+& (Join-Path $PSScriptRoot 'Verify-UnityAssemblyProjects.ps1')
 Invoke-UnityTests 'PlayMode' $true
 Write-Output 'Unity verification passed.'

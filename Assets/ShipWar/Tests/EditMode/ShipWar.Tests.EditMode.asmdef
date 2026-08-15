@@ -1,0 +1,14 @@
+{
+  "name": "ShipWar.Tests.EditMode",
+  "rootNamespace": "ShipWar.Tests",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "overrideReferences": false,
+  "noEngineReferences": false
+}

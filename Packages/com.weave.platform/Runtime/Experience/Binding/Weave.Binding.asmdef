@@ -1,8 +1,0 @@
-{
-  "name": "Weave.Binding",
-  "rootNamespace": "Weave.Binding",
-  "references": [],
-  "autoReferenced": true,
-  "overrideReferences": false,
-  "noEngineReferences": true
-}

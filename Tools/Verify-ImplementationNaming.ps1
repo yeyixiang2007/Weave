@@ -6,6 +6,8 @@ $excludedRoots = @(
     '.git',
     '.weave-mermaid-render',
     'Docs\Architecture',
+    'Assets\ShipWar\Docs',
+    'Packages\com.weave.platform',
     'Library',
     'Logs',
     'Temp'

@@ -1,8 +1,0 @@
-{
-  "name": "Weave.Localization",
-  "rootNamespace": "Weave.Localization",
-  "references": [],
-  "autoReferenced": true,
-  "overrideReferences": false,
-  "noEngineReferences": true
-}
